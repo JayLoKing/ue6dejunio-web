@@ -21,7 +21,11 @@ vi.mock("sonner", () => ({ toast: { error: toastError } }))
  * por bueno y el interceptor de error nunca correría. Armado así, lo que llega al interceptor es
  * la misma forma que le llega en producción, con su `response` y su `code`.
  */
-const clientRejectingWith = (status: number, data: unknown): AxiosInstance => {
+const clientRejectingWith = (
+  status: number,
+  data: unknown,
+  headers: Record<string, string> = {}
+): AxiosInstance => {
   const client = axios.create()
   setupInterceptors(client)
   client.defaults.adapter = async (config) => {
@@ -29,7 +33,7 @@ const clientRejectingWith = (status: number, data: unknown): AxiosInstance => {
       status,
       statusText: "",
       data,
-      headers: {},
+      headers,
       config,
     } as AxiosResponse
     throw new AxiosError(
@@ -281,5 +285,81 @@ describe("el resto de los errores", () => {
 
     expect(useAuthStore.getState().sessionExpired).toBe(false)
     expect(toastError).toHaveBeenCalledOnce()
+  })
+})
+
+/**
+ * La API corta en 100 pedidos por minuto. Una pantalla que cae en el límite no falla una vez:
+ * fallan juntos todos los pedidos que tenía en vuelo, y cada uno levantaba su propio cartel con
+ * el mismo texto. Ahora es uno solo, que dice qué pasó y cuánto esperar.
+ */
+describe("el 429 del límite de pedidos", () => {
+  const RATE_LIMITED = { message: "Demasiadas solicitudes" }
+
+  it("dice cuánto esperar cuando el servidor lo manda", async () => {
+    const client = clientRejectingWith(429, RATE_LIMITED, {
+      "retry-after": "30",
+    })
+
+    await expect(client.get("/criteria")).rejects.toThrow()
+
+    expect(toastError).toHaveBeenCalledWith(
+      "Hiciste demasiadas solicitudes seguidas",
+      {
+        id: "rate-limit",
+        description: "Código 429 · Espera 30 segundos y vuelve a intentarlo.",
+      }
+    )
+  })
+
+  it("habla en singular cuando es un segundo", async () => {
+    const client = clientRejectingWith(429, RATE_LIMITED, {
+      "retry-after": "1",
+    })
+
+    await expect(client.get("/criteria")).rejects.toThrow()
+
+    expect(toastError.mock.calls[0][1]).toEqual({
+      id: "rate-limit",
+      description: "Código 429 · Espera 1 segundo y vuelve a intentarlo.",
+    })
+  })
+
+  /**
+   * El navegador sólo deja leer las cabeceras que el servidor expone por CORS; sin ella, o con un
+   * valor que no es un número de segundos, no se inventa una espera.
+   */
+  it.each<Record<string, string>>([
+    {},
+    { "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" },
+  ])("sin una espera legible pide unos segundos (%o)", async (headers) => {
+    const client = clientRejectingWith(429, RATE_LIMITED, headers)
+
+    await expect(client.get("/criteria")).rejects.toThrow()
+
+    expect(toastError.mock.calls[0][1]).toEqual({
+      id: "rate-limit",
+      description: "Código 429 · Espera unos segundos y vuelve a intentarlo.",
+    })
+  })
+
+  /**
+   * sonner reemplaza el cartel que ya tiene ese `id` en lugar de apilar otro. Que todas las
+   * fallas usen el mismo es lo que deja uno solo en pantalla.
+   */
+  it("varios pedidos rechazados a la vez comparten un solo cartel", async () => {
+    const client = clientRejectingWith(429, RATE_LIMITED, {
+      "retry-after": "12",
+    })
+
+    await Promise.allSettled([
+      client.get("/criteria"),
+      client.get("/assessment-events"),
+      client.get("/assessment-scores/sheet"),
+    ])
+
+    expect(toastError).toHaveBeenCalledTimes(3)
+    const ids = toastError.mock.calls.map(([, options]) => options?.id)
+    expect(new Set(ids)).toEqual(new Set(["rate-limit"]))
   })
 })

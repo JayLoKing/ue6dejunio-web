@@ -71,6 +71,39 @@ const extractMessage = (error: AxiosError<ApiErrorBody>): string => {
   return error.message || GENERIC_FAILURE
 }
 
+/**
+ * El `id` del cartel del 429. sonner reemplaza el que ya tiene ese id en lugar de apilar otro:
+ * cuando la pantalla cae en el límite fallan juntos todos los pedidos que tenía en vuelo, y sin
+ * esto cada uno levantaba su propio cartel con el mismo texto.
+ */
+const RATE_LIMIT_TOAST_ID = "rate-limit"
+
+/**
+ * Los segundos de `Retry-After`, o null si no vino o no es un número de segundos (la cabecera
+ * también admite una fecha; la API manda segundos). El navegador sólo la deja leer si el
+ * servidor la expone por CORS, así que su ausencia es un caso normal, no un error.
+ */
+const retryAfterSeconds = (error: AxiosError): number | null => {
+  const raw: unknown = error.response?.headers?.["retry-after"]
+  const text = typeof raw === "string" ? raw.trim() : ""
+  if (!/^\d+$/.test(text)) return null
+  const seconds = Number(text)
+  return seconds > 0 ? seconds : null
+}
+
+/** El cartel del 429: qué pasó y qué hacer, con la espera cuando el servidor la dice. */
+const showRateLimitToast = (error: AxiosError): void => {
+  const seconds = retryAfterSeconds(error)
+  const wait =
+    seconds === null
+      ? "unos segundos"
+      : `${seconds} ${seconds === 1 ? "segundo" : "segundos"}`
+  toast.error("Hiciste demasiadas solicitudes seguidas", {
+    id: RATE_LIMIT_TOAST_ID,
+    description: `Código 429 · Espera ${wait} y vuelve a intentarlo.`,
+  })
+}
+
 const createAxiosInstance = (): AxiosInstance => axios.create({ baseURL })
 
 /** Exportado para poder afirmar el manejo de errores sobre una instancia propia, sin tocar la real. */
@@ -116,6 +149,13 @@ export const setupInterceptors = (instance: AxiosInstance): void => {
       // El código va sólo cuando existe: a quien perdió la conexión, "Código desconocido" no le
       // agrega nada sobre el mensaje que ya lee.
       if (error.code === AxiosError.ERR_CANCELED) {
+        return Promise.reject(error)
+      }
+
+      // El límite de pedidos no es un error de lo que se pidió: el mensaje del servidor no le
+      // dice a nadie qué hacer, y varios a la vez tienen que quedar en un solo cartel.
+      if (status === 429) {
+        showRateLimitToast(error)
         return Promise.reject(error)
       }
 

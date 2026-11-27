@@ -150,6 +150,32 @@ describe("ProfileDialog", () => {
       )
     })
 
+    it("deja mostrar la contraseña actual y la manda sin espacios", async () => {
+      await openEmailForm()
+
+      await userEvent.type(
+        screen.getByLabelText("Correo nuevo"),
+        "nora.nueva@ue6.bo"
+      )
+      await userEvent.type(
+        screen.getByLabelText("Contraseña actual"),
+        " secre ta1 "
+      )
+      expect(
+        screen.getByRole("button", { name: "Mostrar contraseña" })
+      ).toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole("button", { name: /guardar correo/i })
+      )
+
+      await waitFor(() =>
+        expect(changeEmailAsync).toHaveBeenCalledWith({
+          newEmail: "nora.nueva@ue6.bo",
+          currentPassword: "secreta1",
+        })
+      )
+    })
+
     it("no manda nada con un correo inválido o sin contraseña", async () => {
       await openEmailForm()
 

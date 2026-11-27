@@ -21,7 +21,9 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
+import { PasswordInput } from "@/components/shared/PasswordInput"
 import { Input } from "@/components/ui/input"
+import { stripWhitespace } from "@/lib/validation/rules"
 import { roleLabel } from "@/lib/labels"
 
 import { useChangeEmail } from "../hooks/useChangeEmail"
@@ -198,7 +200,11 @@ function ChangeEmailForm({ onDone }: { onDone: () => void }) {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await mutateAsync(values)
+      // El campo ya no deja entrar espacios; esto lo asegura en lo que sale.
+      await mutateAsync({
+        ...values,
+        currentPassword: stripWhitespace(values.currentPassword),
+      })
       onDone()
     } catch {
       /* toast via interceptor */
@@ -229,9 +235,8 @@ function ChangeEmailForm({ onDone }: { onDone: () => void }) {
           <FieldLabel htmlFor="profile-current-password">
             Contraseña actual
           </FieldLabel>
-          <Input
+          <PasswordInput
             id="profile-current-password"
-            type="password"
             autoComplete="current-password"
             aria-invalid={Boolean(errors.currentPassword) || undefined}
             {...register("currentPassword")}

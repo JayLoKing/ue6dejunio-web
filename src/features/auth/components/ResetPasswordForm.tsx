@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/field"
 import { PasswordInput } from "@/components/shared/PasswordInput"
 import { PasswordRequirements } from "@/components/shared/PasswordRequirements"
+import { stripWhitespace } from "@/lib/validation/rules"
 
 import {
   resetPasswordSchema,
@@ -64,7 +65,11 @@ function ResetForm({ token }: { token: string }) {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await mutateAsync({ token, newPassword: values.newPassword })
+      // El campo ya no deja entrar espacios; esto lo asegura en lo que sale.
+      await mutateAsync({
+        token,
+        newPassword: stripWhitespace(values.newPassword),
+      })
     } catch {
       /* interceptor dispara toast */
     }

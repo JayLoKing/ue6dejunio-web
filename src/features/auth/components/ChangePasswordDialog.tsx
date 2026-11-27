@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/field"
 import { PasswordInput } from "@/components/shared/PasswordInput"
 import { PasswordRequirements } from "@/components/shared/PasswordRequirements"
+import { stripWhitespace } from "@/lib/validation/rules"
 
 import {
   changePasswordSchema,
@@ -51,8 +52,9 @@ export function ChangePasswordDialog({ open }: ChangePasswordDialogProps) {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await mutateAsync({
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
+        // El campo ya no deja entrar espacios; esto lo asegura en lo que sale.
+        currentPassword: stripWhitespace(values.currentPassword),
+        newPassword: stripWhitespace(values.newPassword),
       })
     } catch {
       /* toast via interceptor */

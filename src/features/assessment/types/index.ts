@@ -134,6 +134,20 @@ export interface AssessmentScore {
   updatedAt: string | null
 }
 
+/**
+ * La hoja de notas de una materia en un trimestre, en un solo pedido.
+ *
+ * `events` viene ordenado por criterio y fecha de alta. En `scores` la nota de un ítem trae
+ * `eventId` (y su `criterionId`); la nota directa trae `criterionId` y `eventId` en null.
+ */
+export interface ScoreSheet {
+  classGroupId: string
+  trimester: number
+  criteria: Criterion[]
+  events: AssessmentEvent[]
+  scores: AssessmentScore[]
+}
+
 /** Envíe exactamente uno de los dos destinos: ítem de actividad o criterio directo. */
 export interface SetScorePayload {
   id_course_enrollment: string

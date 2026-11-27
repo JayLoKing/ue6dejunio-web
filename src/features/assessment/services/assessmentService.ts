@@ -9,6 +9,7 @@ import type {
   CreateEventPayload,
   Criterion,
   Dimension,
+  ScoreSheet,
   SetScorePayload,
   UpdateCriterionPayload,
   UpdateEventPayload,
@@ -78,5 +79,14 @@ export class AssessmentScoreService {
   }
   static async remove(id: string): Promise<void> {
     await scoreHelper.deleteAsync(id).call
+  }
+}
+
+export class ScoreSheetService {
+  static async get(
+    classGroupId: string,
+    trimester: number
+  ): Promise<ScoreSheet> {
+    return (await scoreHelper.sheetAsync(classGroupId, trimester).call).data
   }
 }

@@ -14,6 +14,7 @@ import type {
   CreateEventPayload,
   Criterion,
   Dimension,
+  ScoreSheet,
   SetScorePayload,
   UpdateCriterionPayload,
   UpdateEventPayload,
@@ -141,6 +142,16 @@ export class AssessmentScoreHelper {
         AssessmentScoreUrl.ByCriterion(criterionId),
         { signal: controller.signal }
       ),
+      controller,
+    }
+  }
+  sheetAsync(classGroupId: string, trimester: number): UseApiCall<ScoreSheet> {
+    const controller = loadAbort()
+    return {
+      call: httpClient.get<ScoreSheet>(AssessmentScoreUrl.Sheet, {
+        signal: controller.signal,
+        params: { id_class_group: classGroupId, trimester },
+      }),
       controller,
     }
   }

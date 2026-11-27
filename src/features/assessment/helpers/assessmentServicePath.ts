@@ -14,5 +14,7 @@ export const AssessmentScoreUrl = {
   /** Notas directas de un criterio (el que no tiene actividad). */
   ByCriterion: (criterionId: string) =>
     `/assessment-scores/criterion/${criterionId}`,
+  /** Criterios, ítems y notas de una materia en un trimestre, en un solo pedido. */
+  Sheet: "/assessment-scores/sheet",
   ById: (id: string) => `/assessment-scores/${id}`,
 } as const

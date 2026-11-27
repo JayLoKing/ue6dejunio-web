@@ -93,6 +93,59 @@ describe("PasswordInput", () => {
     expect(getInput().value).toBe("abc")
   })
 
+  it("drops every space as it is typed", async () => {
+    const user = userEvent.setup()
+    render(<PasswordInput aria-label="Contraseña" />)
+
+    await user.type(getInput(), " ab c ")
+
+    expect(getInput().value).toBe("abc")
+  })
+
+  it("drops the whitespace of a pasted password", async () => {
+    const user = userEvent.setup()
+    render(<PasswordInput aria-label="Contraseña" />)
+
+    await user.click(getInput())
+    await user.paste(" Clave\t123 \n")
+
+    expect(getInput().value).toBe("Clave123")
+  })
+
+  it("keeps the cursor where it was after a space is dropped mid-text", async () => {
+    const user = userEvent.setup()
+    render(<PasswordInput aria-label="Contraseña" defaultValue="abcd" />)
+
+    await user.click(getInput())
+    getInput().setSelectionRange(2, 2)
+    await user.keyboard(" X")
+
+    expect(getInput().value).toBe("abXcd")
+    expect(getInput().selectionStart).toBe(3)
+  })
+
+  it("hands react-hook-form the value without spaces", async () => {
+    const user = userEvent.setup()
+    const onValid = vi.fn()
+    function Harness() {
+      const { register, handleSubmit } = useForm<{ password: string }>({
+        defaultValues: { password: "" },
+      })
+      return (
+        <form onSubmit={handleSubmit(onValid)}>
+          <PasswordInput aria-label="Contraseña" {...register("password")} />
+          <button type="submit">Enviar</button>
+        </form>
+      )
+    }
+    render(<Harness />)
+
+    await user.type(getInput(), "hun ter2 ")
+    await user.click(screen.getByRole("button", { name: "Enviar" }))
+
+    expect(onValid.mock.calls[0][0]).toEqual({ password: "hunter2" })
+  })
+
   it("works with react-hook-form register", async () => {
     const user = userEvent.setup()
     const onValid = vi.fn()

@@ -87,19 +87,34 @@ export const PASSWORD_RULES: PasswordRule[] = [
   { id: "digit", label: "Un número", test: (v) => /[0-9]/.test(v) },
   {
     id: "special",
+    // A space is not a special character: it is not allowed at all (see "nospace").
     label: "Un carácter especial",
-    test: (v) => /[^A-Za-z0-9]/.test(v),
+    test: (v) => /[^A-Za-z0-9\s]/.test(v),
   },
+  { id: "nospace", label: "Sin espacios", test: (v) => !/\s/.test(v) },
 ]
 
 export const isStrongPassword = (v: string): boolean =>
   PASSWORD_RULES.every((r) => r.test(v))
 
-/** Capped at 100 to match the API's change and reset password requests. */
+export const PASSWORD_WHITESPACE_MESSAGE =
+  "La contraseña no puede tener espacios."
+
+/**
+ * Every whitespace character removed, not only the ends. A password never holds a space: the
+ * input drops them as they are typed, and each form strips them again before sending.
+ */
+export const stripWhitespace = (v: string): string => v.replace(/\s/g, "")
+
+/**
+ * Capped at 100 to match the API's change and reset password requests. Whitespace gets its own
+ * message, checked before strength, so the user reads the exact reason.
+ */
 export const passwordString = () =>
   z
     .string()
     .max(100, "Contraseña: máximo 100 caracteres")
+    .regex(/^\S*$/, PASSWORD_WHITESPACE_MESSAGE)
     .refine(isStrongPassword, {
       message: "La contraseña no cumple los requisitos",
     })

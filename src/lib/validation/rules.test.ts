@@ -10,6 +10,7 @@ import {
   PASSWORD_RULES,
   passwordString,
   phoneString,
+  stripWhitespace,
   trimmedString,
 } from "./rules"
 
@@ -238,13 +239,14 @@ describe("PASSWORD_RULES", () => {
     return found
   }
 
-  it("lists the five requirements in the order the checklist shows them", () => {
+  it("lists the six requirements in the order the checklist shows them", () => {
     expect(PASSWORD_RULES.map((r) => r.id)).toEqual([
       "len",
       "upper",
       "lower",
       "digit",
       "special",
+      "nospace",
     ])
   })
 
@@ -267,11 +269,21 @@ describe("PASSWORD_RULES", () => {
     expect(rule("digit").test("ab0")).toBe(true)
   })
 
-  it("special counts anything outside A-Z, a-z and 0-9, including a space and ñ", () => {
+  it("special counts anything outside letters, digits and whitespace, including ñ", () => {
     expect(rule("special").test("Abc123")).toBe(false)
     expect(rule("special").test("Abc!")).toBe(true)
-    expect(rule("special").test("Abc 1")).toBe(true)
+    expect(rule("special").test("Abc 1")).toBe(false)
+    expect(rule("special").test("Abc\t1")).toBe(false)
     expect(rule("special").test("Añc")).toBe(true)
+  })
+
+  it('nospace: "Sin espacios" fails on any whitespace, and passes on an empty field', () => {
+    expect(rule("nospace").label).toBe("Sin espacios")
+    expect(rule("nospace").test("")).toBe(true)
+    expect(rule("nospace").test("Abc!1234")).toBe(true)
+    expect(rule("nospace").test("Abc 1234")).toBe(false)
+    expect(rule("nospace").test("Abc\u00a01234")).toBe(false)
+    expect(rule("nospace").test("Abc\t1234")).toBe(false)
   })
 })
 
@@ -296,6 +308,16 @@ describe("isStrongPassword / passwordString", () => {
     }
   })
 
+  it("rejects whitespace with its own message, even when every other rule passes", () => {
+    expect(isStrongPassword("Abcde1! x")).toBe(false)
+    expect(errorOf(passwordString(), "Abcde1! x")).toBe(
+      "La contraseña no puede tener espacios."
+    )
+    expect(errorOf(passwordString(), " Abcde1!x")).toBe(
+      "La contraseña no puede tener espacios."
+    )
+  })
+
   it("rejects an empty password", () => {
     expect(isStrongPassword("")).toBe(false)
   })
@@ -307,5 +329,12 @@ describe("isStrongPassword / passwordString", () => {
     expect(errorOf(passwordString(), atLimit + "x")).toBe(
       "Contraseña: máximo 100 caracteres"
     )
+  })
+})
+
+describe("stripWhitespace", () => {
+  it("removes every whitespace character, wherever it is", () => {
+    expect(stripWhitespace(" Ab c\t1!\n\u00a0")).toBe("Abc1!")
+    expect(stripWhitespace("Abc1!")).toBe("Abc1!")
   })
 })

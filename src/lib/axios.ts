@@ -25,24 +25,53 @@ interface ApiErrorPayload {
  */
 type ApiErrorBody = ApiErrorPayload | string
 
-const GENERIC_FAILURE = "Ocurrió un error inesperado."
+const GENERIC_FAILURE = "Ocurrió un error inesperado. Intenta de nuevo."
 
-/** Hasta dónde un cuerpo en texto plano sigue siendo algo que alguien puede leer en un cartel. */
-const MAX_PLAIN_TEXT = 200
+const NETWORK_FAILURE =
+  "No se pudo conectar con el servidor. Revisa tu conexión a internet e intenta de nuevo."
+
+const TIMEOUT_FAILURE =
+  "El servidor tardó demasiado en responder. Intenta de nuevo en unos segundos."
+
+const UNAVAILABLE =
+  "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos."
+
+const INVALID_DATA =
+  "Hay datos inválidos. Revisa el formulario e intenta de nuevo."
 
 /**
- * Lo que se puede mostrar de un cuerpo que no vino en el formato de la API.
- *
- * Un proxy caído contesta una página de error entera. Tal cual, eso es una pared de markup
- * dentro de un toast: ilegible, y encima tapa la pantalla. Una línea corta se muestra; lo que
- * empieza como HTML no es un mensaje para nadie, y lo largo se corta.
+ * Qué significa cada estado cuando la respuesta no trae un mensaje que se pueda mostrar: qué pasó
+ * y qué hacer. Es lo que reemplaza al texto de axios ("Request failed with status code 502"), que
+ * está en inglés y no le dice a nadie qué hacer.
  */
-const asReadableText = (body: string): string => {
-  const text = body.trim()
-  if (!text || text.startsWith("<")) return GENERIC_FAILURE
-  return text.length > MAX_PLAIN_TEXT
-    ? `${text.slice(0, MAX_PLAIN_TEXT).trimEnd()}…`
-    : text
+const STATUS_FALLBACKS: Readonly<Record<number, string>> = {
+  400: INVALID_DATA,
+  403: "No tienes permiso para realizar esta acción.",
+  404: "No se encontró lo que buscabas. Actualiza la página e intenta de nuevo.",
+  422: INVALID_DATA,
+  500: "Ocurrió un error inesperado en el servidor. Intenta de nuevo en unos minutos; si continúa, comunícate con el Director.",
+  502: UNAVAILABLE,
+  503: UNAVAILABLE,
+  504: UNAVAILABLE,
+}
+
+/**
+ * Los códigos con los que axios marca un pedido que venció: `ECONNABORTED` por el `timeout` de la
+ * config, `ETIMEDOUT` cuando se pide con `transitional.clarifyTimeoutError`.
+ */
+const TIMEOUT_CODES: ReadonlySet<string | undefined> = new Set([
+  AxiosError.ECONNABORTED,
+  AxiosError.ETIMEDOUT,
+])
+
+/**
+ * Lo que se dice cuando el cuerpo no trae nada mostrable. Nunca `error.message`: ese texto lo
+ * escribe axios, en inglés.
+ */
+const fallbackFor = (error: AxiosError, status: number): string => {
+  if (TIMEOUT_CODES.has(error.code)) return TIMEOUT_FAILURE
+  if (status === 0) return NETWORK_FAILURE
+  return STATUS_FALLBACKS[status] ?? GENERIC_FAILURE
 }
 
 /**
@@ -57,19 +86,24 @@ const firstFilled = (
     .map((candidate) => candidate?.trim())
     .find((candidate) => candidate)
 
-const extractMessage = (error: AxiosError<ApiErrorBody>): string => {
-  const data = error.response?.data
-  if (data) {
-    if (typeof data === "string") return asReadableText(data)
-    return (
-      firstFilled(data.message, data.detail, data.title, data.error) ??
-      GENERIC_FAILURE
-    )
-  }
-  if (error.code === AxiosError.ERR_NETWORK)
-    return "No se pudo conectar con el servidor."
-  return error.message || GENERIC_FAILURE
+/**
+ * El mensaje que la API escribió para una persona, si lo hay.
+ *
+ * Un cuerpo en texto plano no cuenta: el `ErrorResponse` de la API es siempre un objeto, así que
+ * texto o HTML es el proxy o el servidor que se cayó antes del handler, y habla en inglés. Del
+ * objeto valen `message` y `detail`; `error` y `title` son la frase del estado ("Not Found"), y
+ * un `message` que sólo la repite —hay ramas del handler que lo hacen— tampoco dice nada.
+ */
+const apiMessage = (data: ApiErrorBody | undefined): string | undefined => {
+  if (!data || typeof data === "string") return undefined
+  const reasonPhrase = firstFilled(data.error, data.title)
+  const message = firstFilled(data.message, data.detail)
+  return message === reasonPhrase ? undefined : message
 }
+
+const extractMessage = (error: AxiosError<ApiErrorBody>): string =>
+  apiMessage(error.response?.data) ??
+  fallbackFor(error, error.response?.status ?? 0)
 
 /**
  * El `id` del cartel del 429. sonner reemplaza el que ya tiene ese id en lugar de apilar otro:

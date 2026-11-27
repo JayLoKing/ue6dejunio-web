@@ -176,18 +176,19 @@ describe("el resto de los errores", () => {
   })
 
   /**
-   * No todo lo que contesta con error habla el formato de la API: un proxy o el servidor que se
-   * cae antes de llegar al handler devuelven texto plano. Si eso se leyera como objeto, la
-   * persona vería "Ocurrió un error inesperado." teniendo el motivo escrito delante.
+   * Un cuerpo en texto plano nunca es de la API —su `ErrorResponse` es siempre un objeto—: es el
+   * proxy o el servidor que se cayó antes del handler, y habla en inglés ("Bad Gateway"). Lo que
+   * se muestra es lo que significa el estado, en castellano y con qué hacer.
    */
-  it("también lee un cuerpo que vino en texto plano", async () => {
+  it("traduce el texto plano de un proxy a lo que significa el estado", async () => {
     const client = clientRejectingWith(502, "Bad Gateway")
 
     await expect(client.get("/courses")).rejects.toThrow()
 
-    expect(toastError).toHaveBeenCalledWith("Bad Gateway", {
-      description: "Código 502",
-    })
+    expect(toastError).toHaveBeenCalledWith(
+      "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos.",
+      { description: "Código 502" }
+    )
   })
 
   /**
@@ -196,13 +197,73 @@ describe("el resto de los errores", () => {
    */
   it("no vuelca una página de error dentro del cartel", async () => {
     const client = clientRejectingWith(
-      502,
-      "<html><body><h1>502 Bad Gateway</h1></body></html>"
+      503,
+      "<html><body><h1>503 Service Unavailable</h1></body></html>"
     )
 
     await expect(client.get("/courses")).rejects.toThrow()
 
-    expect(toastError.mock.calls[0][0]).toBe("Ocurrió un error inesperado.")
+    expect(toastError.mock.calls[0][0]).toBe(
+      "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos."
+    )
+  })
+
+  /**
+   * Sin cuerpo —lo normal en un 502/503/504 del proxy, y en un 403/404 que corta antes del
+   * handler— lo único que quedaba era el texto de axios: "Request failed with status code 502".
+   * Cada estado dice ahora qué pasó y qué hacer, y el código sigue en la descripción.
+   */
+  it.each<[number, string]>([
+    [
+      500,
+      "Ocurrió un error inesperado en el servidor. Intenta de nuevo en unos minutos; si continúa, comunícate con el Director.",
+    ],
+    [
+      502,
+      "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos.",
+    ],
+    [
+      503,
+      "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos.",
+    ],
+    [
+      504,
+      "El sistema no está disponible en este momento. Intenta de nuevo en unos minutos.",
+    ],
+    [
+      404,
+      "No se encontró lo que buscabas. Actualiza la página e intenta de nuevo.",
+    ],
+    [403, "No tienes permiso para realizar esta acción."],
+    [400, "Hay datos inválidos. Revisa el formulario e intenta de nuevo."],
+    [422, "Hay datos inválidos. Revisa el formulario e intenta de nuevo."],
+    [418, "Ocurrió un error inesperado. Intenta de nuevo."],
+  ])("sin cuerpo, el %i dice qué pasó y qué hacer", async (status, message) => {
+    const client = clientRejectingWith(status, "")
+
+    await expect(client.get("/courses")).rejects.toThrow()
+
+    expect(toastError).toHaveBeenCalledWith(message, {
+      description: `Código ${status}`,
+    })
+  })
+
+  /**
+   * El campo `error` del `ErrorResponse` es la frase del estado en inglés ("Not Found"), y hay
+   * ramas del handler que la repiten como `message`. Ninguna de las dos es un mensaje para
+   * nadie: cae a lo que significa el estado.
+   */
+  it("no muestra la frase en inglés del estado", async () => {
+    const client = clientRejectingWith(404, {
+      error: "Not Found",
+      message: "Not Found",
+    })
+
+    await expect(client.get("/courses/9")).rejects.toThrow()
+
+    expect(toastError.mock.calls[0][0]).toBe(
+      "No se encontró lo que buscabas. Actualiza la página e intenta de nuevo."
+    )
   })
 
   /**
@@ -235,16 +296,6 @@ describe("el resto de los errores", () => {
     expect(toastError.mock.calls[0][0]).toBe("El curso ya existe")
   })
 
-  it("corta un texto más largo de lo que entra en un cartel", async () => {
-    const client = clientRejectingWith(500, "x".repeat(400))
-
-    await expect(client.get("/courses")).rejects.toThrow()
-
-    const shown = toastError.mock.calls[0][0] as string
-    expect(shown).toHaveLength(201)
-    expect(shown.endsWith("…")).toBe(true)
-  })
-
   /**
    * Un servidor que no contesta no deja estado, así que `status` queda en 0 y la condición que
    * miraba `>= 400` lo dejaba pasar sin decir nada — el mismo silencio que la contraseña
@@ -257,9 +308,27 @@ describe("el resto de los errores", () => {
 
     expect(toastError).toHaveBeenCalledOnce()
     expect(toastError.mock.calls[0][0]).toBe(
-      "No se pudo conectar con el servidor."
+      "No se pudo conectar con el servidor. Revisa tu conexión a internet e intenta de nuevo."
     )
   })
+
+  /**
+   * Un pedido que vence tampoco deja estado, y axios lo cuenta en inglés: "timeout of 10000ms
+   * exceeded". Ese texto era lo que llegaba al cartel.
+   */
+  it.each([AxiosError.ECONNABORTED, AxiosError.ETIMEDOUT])(
+    "avisa en castellano cuando el servidor tarda demasiado (%s)",
+    async (code) => {
+      const client = clientFailingWithout(code)
+
+      await expect(client.get("/courses")).rejects.toThrow()
+
+      expect(toastError).toHaveBeenCalledWith(
+        "El servidor tardó demasiado en responder. Intenta de nuevo en unos segundos.",
+        undefined
+      )
+    }
+  )
 
   /**
    * Un pedido cancelado no es una falla: lo cancela la propia interfaz al desmontar o al cambiar

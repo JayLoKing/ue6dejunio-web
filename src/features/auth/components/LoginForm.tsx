@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/field"
 import { PasswordInput } from "@/components/shared/PasswordInput"
 import { Input } from "@/components/ui/input"
+import { stripWhitespace } from "@/lib/validation/rules"
 
 import {
   credentialsSchema,
@@ -34,7 +35,11 @@ export function LoginForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await mutateAsync(values)
+      // El campo ya no deja entrar espacios; esto lo asegura en lo que sale.
+      await mutateAsync({
+        ...values,
+        password: stripWhitespace(values.password),
+      })
     } catch {
       /* axios interceptor ya dispara toast */
     }

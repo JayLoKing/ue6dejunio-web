@@ -3,6 +3,7 @@ import { z } from "zod"
 import {
   emailString,
   nameString,
+  PASSWORD_WHITESPACE_MESSAGE,
   passwordString,
   phoneString,
 } from "@/lib/validation/rules"
@@ -11,7 +12,10 @@ export const credentialsSchema = z.object({
   email: emailString(),
   password: z
     .string({ message: "La contraseña es requerida" })
-    .min(1, "La contraseña es requerida"),
+    .min(1, "La contraseña es requerida")
+    // Sin regla de fuerza: una contraseña puesta con las reglas de antes tiene que seguir
+    // entrando. Espacios no hay en ninguna, así que esa sí se pide.
+    .regex(/^\S*$/, PASSWORD_WHITESPACE_MESSAGE),
 })
 
 export type CredentialsFormValues = z.infer<typeof credentialsSchema>

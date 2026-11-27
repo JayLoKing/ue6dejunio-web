@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { forgotPasswordSchema, resetPasswordSchema } from "./credentials-schema"
+import {
+  credentialsSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "./credentials-schema"
 
 describe("forgotPasswordSchema", () => {
   it("accepts a valid email", () => {
@@ -46,5 +50,32 @@ describe("resetPasswordSchema", () => {
       confirmPassword: "weak",
     })
     expect(r.success).toBe(false)
+  })
+})
+
+describe("credentialsSchema", () => {
+  // No strength rule on login: the rules can change, and a password set under the old ones must
+  // still let its owner in.
+  it("accepts any non-empty password without spaces", () => {
+    expect(
+      credentialsSchema.safeParse({ email: "a@ue6.bo", password: "abc" })
+        .success
+    ).toBe(true)
+  })
+
+  it("rejects a password holding a space, with its own message", () => {
+    const r = credentialsSchema.safeParse({
+      email: "a@ue6.bo",
+      password: "cla ve1",
+    })
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0].message).toBe(
+      "La contraseña no puede tener espacios."
+    )
+  })
+
+  it("still asks for a password when it is empty", () => {
+    const r = credentialsSchema.safeParse({ email: "a@ue6.bo", password: "" })
+    expect(r.error?.issues[0].message).toBe("La contraseña es requerida")
   })
 })

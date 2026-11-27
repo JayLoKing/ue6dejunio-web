@@ -1,8 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
-const useCriteria = vi.hoisted(() => vi.fn())
-const useCriteriaEvents = vi.hoisted(() => vi.fn())
+const useScoreSheet = vi.hoisted(() => vi.fn())
 const noopMutation = vi.hoisted(() => () => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
@@ -10,8 +9,7 @@ const noopMutation = vi.hoisted(() => () => ({
 }))
 
 vi.mock("../hooks/useAssessment", () => ({
-  useCriteria,
-  useCriteriaEvents,
+  useScoreSheet,
   useCreateCriterion: noopMutation,
   useUpdateCriterion: noopMutation,
   useDeleteCriterion: noopMutation,
@@ -67,11 +65,32 @@ const event = (id: string, criterionId: string, title: string) => ({
   title,
 })
 
-const loaded = <T,>(data: T) => ({ data, isLoading: false, isError: false })
+/**
+ * Lo que devuelve `useScoreSheet` ya indexado: los criterios y sus ítems llegan en el mismo
+ * pedido que las notas, el mismo que hace la pestaña de notas de la hoja.
+ */
+const sheet = (
+  criteria: ReturnType<typeof criterion>[],
+  eventsByCriterion: Record<string, ReturnType<typeof event>[]> = {},
+  state: Partial<{
+    isLoading: boolean
+    isError: boolean
+    isPlaceholderData: boolean
+  }> = {}
+) => ({
+  criteria,
+  eventsByCriterion,
+  eventMatrix: {},
+  directMatrix: {},
+  isLoading: false,
+  isError: false,
+  isPlaceholderData: false,
+  refetch: vi.fn(),
+  ...state,
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
-  useCriteriaEvents.mockReturnValue({ byCriterion: {}, isLoading: false })
 })
 
 const notesLink = (name: string) =>
@@ -86,7 +105,7 @@ describe("CriteriaManager", () => {
    * no tiene cómo saber cuál de los dos es el bueno.
    */
   it("no ofrece la página de notas en un criterio de calificación directa", () => {
-    useCriteria.mockReturnValue(loaded([criterion("c-1", "test1", null)]))
+    useScoreSheet.mockReturnValue(sheet([criterion("c-1", "test1", null)]))
 
     render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
 
@@ -95,13 +114,11 @@ describe("CriteriaManager", () => {
   })
 
   it("sí la ofrece en un criterio con actividad", () => {
-    useCriteria.mockReturnValue(
-      loaded([criterion("c-2", "Lectura Didactica", "Control de lectura")])
+    useScoreSheet.mockReturnValue(
+      sheet([criterion("c-2", "Lectura Didactica", "Control de lectura")], {
+        "c-2": [event("e-1", "c-2", "Cuento 1")],
+      })
     )
-    useCriteriaEvents.mockReturnValue({
-      byCriterion: { "c-2": [event("e-1", "c-2", "Cuento 1")] },
-      isLoading: false,
-    })
 
     render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
 
@@ -113,11 +130,11 @@ describe("CriteriaManager", () => {
    * es lo que define al criterio de actividad, no el nombre.
    */
   it("la ofrece en un criterio viejo que tiene ítems y no nombre de actividad", () => {
-    useCriteria.mockReturnValue(loaded([criterion("c-3", "Antiguo", null)]))
-    useCriteriaEvents.mockReturnValue({
-      byCriterion: { "c-3": [event("e-2", "c-3", "Tema 1")] },
-      isLoading: false,
-    })
+    useScoreSheet.mockReturnValue(
+      sheet([criterion("c-3", "Antiguo", null)], {
+        "c-3": [event("e-2", "c-3", "Tema 1")],
+      })
+    )
 
     render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
 
@@ -125,14 +142,20 @@ describe("CriteriaManager", () => {
   })
 
   /**
-   * Mientras los ítems cargan no se sabe todavía si el criterio es de actividad.
+   * Mientras llega el trimestre nuevo se ven los criterios del anterior: todavía no se sabe qué
+   * criterios ni qué ítems tiene este.
    *
    * Mostrar el botón y sacarlo cuando llega la respuesta es peor que no mostrarlo: el docente
-   * alcanza a apretarlo.
+   * alcanza a apretarlo, y lo lleva a un criterio de otro trimestre.
    */
-  it("no lo ofrece mientras todavía no sabe si hay ítems", () => {
-    useCriteria.mockReturnValue(loaded([criterion("c-4", "Cargando", null)]))
-    useCriteriaEvents.mockReturnValue({ byCriterion: {}, isLoading: true })
+  it("no lo ofrece mientras muestra el trimestre anterior", () => {
+    useScoreSheet.mockReturnValue(
+      sheet(
+        [criterion("c-4", "Cargando", "Control de lectura")],
+        { "c-4": [event("e-4", "c-4", "Cuento 1")] },
+        { isPlaceholderData: true }
+      )
+    )
 
     render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
 
@@ -140,18 +163,36 @@ describe("CriteriaManager", () => {
   })
 
   it("no lo ofrece en solo lectura, ni con actividad", () => {
-    useCriteria.mockReturnValue(
-      loaded([criterion("c-5", "Lectura", "Control de lectura")])
+    useScoreSheet.mockReturnValue(
+      sheet([criterion("c-5", "Lectura", "Control de lectura")], {
+        "c-5": [event("e-3", "c-5", "Cuento 1")],
+      })
     )
-    useCriteriaEvents.mockReturnValue({
-      byCriterion: { "c-5": [event("e-3", "c-5", "Cuento 1")] },
-      isLoading: false,
-    })
 
     render(
       <CriteriaManager classGroupId={CLASS_GROUP} trimester={1} readOnly />
     )
 
     expect(notesLink("Lectura")).toBeNull()
+  })
+
+  /** Una lista vacía no puede decir lo mismo que un pedido que falló. */
+  it("avisa que no pudo cargar, en lugar de mostrar las dimensiones sin criterios", () => {
+    useScoreSheet.mockReturnValue(sheet([], {}, { isError: true }))
+
+    render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
+
+    expect(
+      screen.getByText(/no se pudieron cargar los criterios/i)
+    ).toBeInTheDocument()
+    expect(screen.queryByText("Sin criterios.")).toBeNull()
+  })
+
+  it("pide la hoja del grupo y el trimestre que recibe", () => {
+    useScoreSheet.mockReturnValue(sheet([]))
+
+    render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={3} />)
+
+    expect(useScoreSheet).toHaveBeenCalledWith(CLASS_GROUP, 3)
   })
 })

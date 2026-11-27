@@ -24,10 +24,9 @@ import {
 import {
   useCreateCriterion,
   useCreateEvent,
-  useCriteria,
-  useCriteriaEvents,
   useDeleteCriterion,
   useDeleteEvent,
+  useScoreSheet,
   useUpdateCriterion,
 } from "../hooks/useAssessment"
 
@@ -438,11 +437,13 @@ export function CriteriaManager({
   trimester,
   readOnly = false,
 }: CriteriaManagerProps) {
-  const criteriaQuery = useCriteria(classGroupId, trimester)
-  const isLoading = criteriaQuery.isLoading
-  // Ref estable: evita recrear la cadena de memos cada render.
-  const criteria = useMemo(() => criteriaQuery.data ?? [], [criteriaQuery.data])
-  const { byCriterion, isLoading: evLoading } = useCriteriaEvents(criteria)
+  // La misma hoja que la pestaña de notas, con la misma clave: criterios e ítems salen del
+  // pedido que ya hizo esa pestaña, en lugar de uno más por cada criterio.
+  const sheet = useScoreSheet(classGroupId, trimester)
+  const { criteria, eventsByCriterion: byCriterion, isLoading } = sheet
+  // Los ítems llegan con los criterios, así que no hay una espera propia de ellos. Lo que queda
+  // por saber es si lo dibujado es todavía el trimestre anterior.
+  const evLoading = sheet.isPlaceholderData
 
   // Agrupa una sola vez por dimensión (evita filtrar por cada dimensión en cada render).
   const byDimension = useMemo(() => {
@@ -456,6 +457,23 @@ export function CriteriaManager({
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2Icon className="size-4 animate-spin" /> Cargando criterios…
+      </div>
+    )
+  }
+
+  // Antes que las dimensiones: con la lista vacía cada una diría "Sin criterios", y un pedido
+  // que falló no puede leerse como un trimestre sin criterios.
+  if (sheet.isError) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-destructive/40 bg-destructive/5 p-8 text-center text-sm">
+        <p className="font-medium">No se pudieron cargar los criterios.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void sheet.refetch()}
+        >
+          Reintentar
+        </Button>
       </div>
     )
   }

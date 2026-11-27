@@ -13,16 +13,25 @@ import {
   AssessmentEventService,
   AssessmentScoreService,
   CriterionService,
+  ScoreSheetService,
 } from "../services/assessmentService"
 import type {
   AssessmentEvent,
+  AssessmentScore,
   CreateCriterionPayload,
   CreateEventPayload,
   Criterion,
+  ScoreSheet,
   SetScorePayload,
   UpdateCriterionPayload,
   UpdateEventPayload,
 } from "../types"
+
+/**
+ * Prefijo de la hoja de notas de una materia (useScoreSheet). Trae criterios, ítems y notas
+ * juntos, así que toda mutación que invalida cualquiera de los tres la invalida también.
+ */
+const SCORE_SHEET_KEY = ["score-sheet"] as const
 
 // ---------- Criteria ----------
 export function useCriteria(classGroupId: string, trimester: number) {
@@ -36,7 +45,10 @@ export function useCriteria(classGroupId: string, trimester: number) {
 
 function useCriteriaInvalidate() {
   const qc = useQueryClient()
-  return () => void qc.invalidateQueries({ queryKey: ["criteria"] })
+  return () => {
+    void qc.invalidateQueries({ queryKey: ["criteria"] })
+    void qc.invalidateQueries({ queryKey: SCORE_SHEET_KEY })
+  }
 }
 
 export function useCreateCriterion() {
@@ -68,6 +80,7 @@ export function useDeleteCriterion() {
       toast.success("Criterio eliminado.")
       void qc.invalidateQueries({ queryKey: ["criteria"] })
       void qc.invalidateQueries({ queryKey: ["assessment-events"] })
+      void qc.invalidateQueries({ queryKey: SCORE_SHEET_KEY })
       void qc.invalidateQueries({ queryKey: ["gradebook"] })
     },
   })
@@ -104,6 +117,7 @@ function useEventsInvalidate() {
   const qc = useQueryClient()
   return () => {
     void qc.invalidateQueries({ queryKey: ["assessment-events"] })
+    void qc.invalidateQueries({ queryKey: SCORE_SHEET_KEY })
     void qc.invalidateQueries({ queryKey: ["gradebook"] })
   }
 }
@@ -137,6 +151,7 @@ export function useDeleteEvent() {
       toast.success("Actividad eliminada.")
       void qc.invalidateQueries({ queryKey: ["assessment-events"] })
       void qc.invalidateQueries({ queryKey: ["assessment-scores"] })
+      void qc.invalidateQueries({ queryKey: SCORE_SHEET_KEY })
       void qc.invalidateQueries({ queryKey: ["gradebook"] })
     },
   })
@@ -186,43 +201,92 @@ export function useEventScores(eventIds: string[]) {
   return { matrix, isLoading }
 }
 
+// ---------- Hoja de notas de una materia ----------
+/** La hoja ya indexada como la lee el cuaderno: por criterio, por ítem y por inscripción. */
+export interface IndexedScoreSheet {
+  criteria: Criterion[]
+  /** criterionId → sus ítems; un criterio sin ítems no tiene entrada. */
+  eventsByCriterion: Record<string, AssessmentEvent[]>
+  /** eventId → courseEnrollmentId → cell */
+  eventMatrix: ScoreMatrix
+  /** criterionId → courseEnrollmentId → cell, sólo de los criterios sin ítems. */
+  directMatrix: ScoreMatrix
+}
+
+const EMPTY_SHEET: IndexedScoreSheet = {
+  criteria: [],
+  eventsByCriterion: {},
+  eventMatrix: {},
+  directMatrix: {},
+}
+
+const toCell = (s: AssessmentScore): ScoreCell => ({
+  id: s.id,
+  score: Number(s.score),
+  recordedAt: s.recordedAt ?? null,
+  updatedAt: s.updatedAt ?? null,
+})
+
 /**
- * Notas directas de varios criterios a la vez: criterionId → courseEnrollmentId → cell.
- * Espeja a useEventScores. El cuaderno necesita el lote porque arma una columna por
- * criterio; useCriterionScores (singular) sirve a la grilla de un solo criterio.
+ * Reparte la hoja que llega en un solo pedido en las mismas tablas que antes armaban los
+ * pedidos sueltos.
+ *
+ * La nota de un ítem trae `eventId` y va a la matriz de ítems. La que trae `eventId` en null
+ * es directa y va a la de criterios, pero sólo si el criterio no tiene ítems: un criterio de
+ * actividad se califica por sus ítems, y una nota directa suya no tiene casilla donde leerse.
  */
-export function useCriteriaScores(criterionIds: string[]) {
-  const results = useQueries({
-    queries: criterionIds.map((id) => ({
-      queryKey: ["assessment-scores", "criterion", id] as const,
-      queryFn: () => AssessmentScoreService.byCriterion(id),
-      enabled: Boolean(id),
-      staleTime: 30_000,
-    })),
+export function indexScoreSheet(sheet: ScoreSheet): IndexedScoreSheet {
+  const eventsByCriterion: Record<string, AssessmentEvent[]> = {}
+  for (const e of sheet.events)
+    (eventsByCriterion[e.criterionId] ??= []).push(e)
+
+  const eventMatrix: ScoreMatrix = {}
+  const directMatrix: ScoreMatrix = {}
+  for (const s of sheet.scores) {
+    if (s.eventId) {
+      ;(eventMatrix[s.eventId] ??= {})[s.courseEnrollmentId] = toCell(s)
+    } else if (s.criterionId && !eventsByCriterion[s.criterionId]) {
+      ;(directMatrix[s.criterionId] ??= {})[s.courseEnrollmentId] = toCell(s)
+    }
+  }
+  return {
+    criteria: sheet.criteria,
+    eventsByCriterion,
+    eventMatrix,
+    directMatrix,
+  }
+}
+
+/**
+ * Criterios, ítems y notas de una materia en un trimestre, en un solo pedido.
+ *
+ * Reemplaza la cascada de uno por criterio, uno por ítem y uno por criterio directo (unos
+ * treinta por materia) que hacía chocar con el límite de pedidos a quien cambiaba rápido de
+ * materia. La hoja y la pestaña de criterios comparten la clave, así que salen en el mismo.
+ *
+ * `isPlaceholderData`: lo que se ve es todavía el trimestre anterior, mientras llega el
+ * nuevo. Quien escribe notas tiene que tratarlo como cargando, o una nota tecleada en ese
+ * momento caería sobre un criterio del otro trimestre.
+ */
+export function useScoreSheet(classGroupId: string, trimester: number) {
+  const query = useQuery({
+    queryKey: ["score-sheet", classGroupId, trimester],
+    queryFn: () => ScoreSheetService.get(classGroupId, trimester),
+    enabled: Boolean(classGroupId) && Boolean(trimester),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   })
-  const sig = results.map((r) => r.dataUpdatedAt).join("|")
-  const isLoading = results.some((r) => r.isLoading)
-  const matrix = useMemo<ScoreMatrix>(() => {
-    const out: ScoreMatrix = {}
-    results.forEach((r, idx) => {
-      const criterionId = criterionIds[idx]
-      if (!criterionId) return
-      const byCe: Record<string, ScoreCell> = {}
-      for (const s of r.data ?? []) {
-        byCe[s.courseEnrollmentId] = {
-          id: s.id,
-          score: Number(s.score),
-          recordedAt: s.recordedAt ?? null,
-          updatedAt: s.updatedAt ?? null,
-        }
-      }
-      out[criterionId] = byCe
-    })
-    return out
-    // Misma razón que en useCriteriaEvents: `results` cambia de identidad en cada render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [criterionIds, sig])
-  return { matrix, isLoading }
+  const indexed = useMemo(
+    () => (query.data ? indexScoreSheet(query.data) : EMPTY_SHEET),
+    [query.data]
+  )
+  return {
+    ...indexed,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    isPlaceholderData: query.isPlaceholderData,
+    refetch: query.refetch,
+  }
 }
 
 /**
@@ -269,6 +333,8 @@ function invalidateScoreTarget(
       queryKey: ["assessment-scores", "criterion", target.criterionId],
     })
   }
+  // La hoja de la materia lleva la nota también, venga de un ítem o de un criterio directo.
+  void qc.invalidateQueries({ queryKey: SCORE_SHEET_KEY })
   void qc.invalidateQueries({ queryKey: ["gradebook"] })
 }
 

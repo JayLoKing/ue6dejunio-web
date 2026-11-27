@@ -29,11 +29,8 @@ import {
   type Dimension,
 } from "@/features/assessment/types"
 import {
-  useCriteria,
-  useCriteriaEvents,
-  useCriteriaScores,
   useDeleteScore,
-  useEventScores,
+  useScoreSheet,
   useSetScore,
 } from "@/features/assessment/hooks/useAssessment"
 import { cellTitle, round1 } from "@/features/assessment/utils/scoreCell"
@@ -102,12 +99,17 @@ export function SubjectScoreSheet({
     [riskQuery.data]
   )
 
-  const criteriaQuery = useCriteria(classGroup.id, trimester)
-  const critLoading = criteriaQuery.isLoading
-  // Ref estable: sin esto columns/eventIds/directIds se recrean en cada render y las
-  // queries por id se vuelven a disparar.
-  const criteria = useMemo(() => criteriaQuery.data ?? [], [criteriaQuery.data])
-  const { byCriterion, isLoading: evLoading } = useCriteriaEvents(criteria)
+  // Criterios, ítems y notas llegan juntos en un solo pedido: antes eran uno por criterio, uno
+  // por ítem y uno por criterio directo, y cambiar rápido de materia chocaba con el límite de
+  // pedidos de la API. Las referencias son estables mientras no cambie la respuesta.
+  const sheet = useScoreSheet(classGroup.id, trimester)
+  const critLoading = sheet.isLoading
+  const {
+    criteria,
+    eventsByCriterion: byCriterion,
+    eventMatrix: matrix,
+    directMatrix,
+  } = sheet
 
   const studentsQuery = useCourseStudents(classGroup.courseId, {
     offset: 1,
@@ -135,33 +137,15 @@ export function SubjectScoreSheet({
     return cols
   }, [criteria, byCriterion])
 
-  // Los ítems alimentan el promedio de su criterio; los criterios sin ítems reciben
-  // la nota directa. Cada lote va a su propio endpoint.
+  // Los ítems alimentan el promedio de su criterio; los criterios sin ítems reciben la nota
+  // directa. Como los ítems llegan en la misma respuesta que los criterios, un criterio de
+  // actividad nunca se lee como directo por no conocer todavía sus ítems.
   //
-  // Nada arranca hasta que los ítems cargan: mientras `byCriterion` está vacío TODO
-  // criterio parece directo, y esa lectura no es solo un promedio transitorio mal
-  // calculado — deja la casilla editable sobre un criterio de actividad y una nota
-  // tecleada ahí se guardaría como nota DIRECTA de un criterio que se califica por
-  // sus ítems. Es la misma guarda que aplica CriterionScoreSheet.
-  const eventIds = useMemo(
-    () => (evLoading ? [] : columns.flatMap((c) => c.events.map((e) => e.id))),
-    [evLoading, columns]
-  )
-  const directIds = useMemo(
-    () =>
-      evLoading
-        ? []
-        : columns
-            .filter((c) => c.events.length === 0)
-            .map((c) => c.criterion.id),
-    [evLoading, columns]
-  )
-  const { matrix, isLoading: eventScoresLoading } = useEventScores(eventIds)
-  const { matrix: directMatrix, isLoading: directScoresLoading } =
-    useCriteriaScores(directIds)
-  // Sin esto la casilla cargando y la no calificada dibujan el mismo "—", y la casilla
-  // queda escribible antes de saber si el criterio se califica directo o por ítems.
-  const scoresLoading = evLoading || eventScoresLoading || directScoresLoading
+  // Lo que sí puede pasar es que lo dibujado sea el trimestre ANTERIOR mientras llega el nuevo
+  // (`isPlaceholderData`). Ahí la casilla tiene que estar cerrada: una nota tecleada en ese
+  // momento se guardaría sobre un criterio del otro trimestre. Y sin esto la casilla cargando
+  // y la no calificada dibujan el mismo "—".
+  const scoresLoading = sheet.isPlaceholderData
   const setScore = useSetScore()
   const deleteScore = useDeleteScore()
 
@@ -321,6 +305,20 @@ export function SubjectScoreSheet({
           {critLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2Icon className="size-4 animate-spin" /> Cargando…
+            </div>
+          ) : sheet.isError ? (
+            // Antes que "sin criterios": una lista vacía no puede decir lo mismo que un pedido
+            // que falló, o el docente sale a crear criterios que ya tiene.
+            <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-destructive/40 bg-destructive/5 p-8 text-center text-sm">
+              <AlertTriangleIcon className="size-6 text-destructive" />
+              <p className="font-medium">No se pudo cargar la hoja de notas.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void sheet.refetch()}
+              >
+                Reintentar
+              </Button>
             </div>
           ) : !hasCriteria ? (
             <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-warning/40 bg-warning/5 p-8 text-center text-sm">

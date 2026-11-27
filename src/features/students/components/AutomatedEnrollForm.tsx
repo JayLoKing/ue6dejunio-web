@@ -35,6 +35,12 @@ import {
 import { schoolRosterBlockFor } from "../utils/sieSchoolRoster"
 import { EnrollResultSummary } from "./EnrollResultSummary"
 
+const PDF_UNREADABLE =
+  "No se pudo leer el PDF. Verifica que sea la nómina descargada del SIE e intenta de nuevo."
+
+const FILE_UNREADABLE =
+  "No se pudo procesar el archivo. Verifica el formato e intenta de nuevo."
+
 export interface AutomatedEnrollFormProps {
   courseId: string | null
   onSuccess: () => void
@@ -143,9 +149,13 @@ export function AutomatedEnrollForm({
       }
       setParsed(read)
     } catch (e) {
-      setParseError(
-        e instanceof Error ? e.message : "Error al procesar el archivo."
-      )
+      // Lo que rechaza un PDF es pdfjs, y lo dice en inglés ("Invalid PDF structure."). Los
+      // errores del .xlsx y del formato no soportado los escribe esta aplicación, en castellano.
+      const isPdf =
+        selected.name.toLowerCase().endsWith(".pdf") ||
+        selected.type === "application/pdf"
+      if (isPdf) setParseError(PDF_UNREADABLE)
+      else setParseError(e instanceof Error ? e.message : FILE_UNREADABLE)
     }
   }
 

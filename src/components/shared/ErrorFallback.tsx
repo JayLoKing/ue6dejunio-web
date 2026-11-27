@@ -21,10 +21,18 @@ const isErrorWithMessage = (e: unknown): e is { message: string } =>
   "message" in e &&
   typeof (e as { message: unknown }).message === "string"
 
+/**
+ * Lo que se le dice a la persona. No es `error.message`: acá llega cualquier error de JavaScript,
+ * casi siempre en inglés ("Cannot read properties of undefined"), y eso no le dice ni qué pasó ni
+ * qué hacer.
+ */
+const FRIENDLY_MESSAGE =
+  "Algo salió mal al mostrar esta pantalla. Recarga la página; si vuelve a pasar, comunícate con el Director."
+
 export function ErrorFallback({ error, reset }: ErrorFallbackProps) {
-  const message = isErrorWithMessage(error)
-    ? error.message
-    : "Ha ocurrido un error inesperado en la plataforma escolar."
+  // El texto técnico se queda, plegado y en chico: no es para quien usa el sistema, pero es lo
+  // único que sirve cuando alguien llama al Director con una captura de la pantalla.
+  const technicalDetail = isErrorWithMessage(error) ? error.message.trim() : ""
 
   const handleRetry = () => {
     if (reset) {
@@ -42,12 +50,18 @@ export function ErrorFallback({ error, reset }: ErrorFallbackProps) {
             <AlertTriangleIcon data-icon className="size-6" />
           </div>
           <CardTitle>Algo salió mal</CardTitle>
-          <CardDescription>{message}</CardDescription>
+          <CardDescription>{FRIENDLY_MESSAGE}</CardDescription>
         </CardHeader>
-        <CardContent className="text-center text-sm text-muted-foreground">
-          Intenta reintentar la acción. Si el problema persiste, contacta a
-          soporte de la Unidad Educativa 6 de Junio.
-        </CardContent>
+        {technicalDetail && (
+          <CardContent>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer text-center">
+                Detalle técnico
+              </summary>
+              <p className="mt-2 font-mono break-words">{technicalDetail}</p>
+            </details>
+          </CardContent>
+        )}
         <CardFooter className="flex justify-center">
           <Button onClick={handleRetry}>
             <RefreshCwIcon data-icon="inline-start" />

@@ -292,6 +292,20 @@ describe("AutomatedEnrollForm with the school's xlsx", () => {
     ).toBeInTheDocument()
   })
 
+  // pdfjs rejects a broken file in English ("Invalid PDF structure."); the teacher reads Spanish.
+  it("explains in Spanish a PDF that pdfjs could not read", async () => {
+    parseStudentsPdf.mockRejectedValueOnce(new Error("Invalid PDF structure."))
+
+    await upload()
+
+    expect(
+      await screen.findByText(
+        "No se pudo leer el PDF. Verifica que sea la nómina descargada del SIE e intenta de nuevo."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/invalid pdf/i)).not.toBeInTheDocument()
+  })
+
   it("refuses a file that is neither a PDF nor an xlsx", async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>

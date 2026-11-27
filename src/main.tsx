@@ -5,6 +5,8 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { RouterProvider, createRouter } from "@tanstack/react-router"
 
 import "./index.css"
+// Antes que `env` y que cualquier esquema: zod tiene que hablar castellano desde el primer parse.
+import "@/lib/validation/zodLocale"
 import "@/config/env"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"

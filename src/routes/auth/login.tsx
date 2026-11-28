@@ -18,7 +18,7 @@ function LoginPage() {
   return (
     <AuthLayout
       title="Ingresa a tu cuenta"
-      subtitle="Con el correo que te dio la dirección."
+      subtitle="Ingresa con las credenciales que te llegaron a tu correo cuando el Director te registró en el sistema."
     >
       <LoginForm />
     </AuthLayout>

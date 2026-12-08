@@ -93,10 +93,10 @@ export function CentralizerTable({
                   <th
                     key={s.classGroupId}
                     title={s.subjectName}
-                    className="h-36 min-w-10 border-r border-b bg-muted/50 px-1 py-2 align-bottom font-medium"
+                    className="h-44 min-w-12 border-r border-b bg-muted/50 px-1 py-2 align-bottom font-medium"
                   >
                     <div className="mx-auto flex h-full items-end justify-center">
-                      <span className="rotate-180 whitespace-nowrap [writing-mode:vertical-rl]">
+                      <span className="max-h-40 rotate-180 leading-tight break-words whitespace-normal [writing-mode:vertical-rl]">
                         {s.subjectName}
                       </span>
                     </div>

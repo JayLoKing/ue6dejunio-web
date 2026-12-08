@@ -62,4 +62,29 @@ describe("CentralizerTable", () => {
     expect(screen.queryByText("0.00")).not.toBeInTheDocument()
     expect(screen.queryByText(/reprobados/)).not.toBeInTheDocument()
   })
+
+  it("renders a long subject name whole, wrapping instead of clipping", () => {
+    const longName = "Valores, Espiritualidades y Religiones"
+    useCentralizer.mockReturnValue(
+      page([
+        row({
+          subjects: [
+            {
+              classGroupId: "cg-1",
+              subjectName: longName,
+              total: 78,
+              graded: true,
+            },
+          ],
+        }),
+      ])
+    )
+
+    render(<CentralizerTable courseId="c-1" />)
+
+    const label = screen.getByText(longName)
+    expect(label).toHaveTextContent(longName)
+    expect(label.className).not.toMatch(/whitespace-nowrap|truncate/)
+    expect(label.className).toMatch(/whitespace-normal/)
+  })
 })

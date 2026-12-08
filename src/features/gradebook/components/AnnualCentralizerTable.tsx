@@ -62,7 +62,9 @@ export function AnnualCentralizerTable({
                   title={s.subjectName}
                   className="max-w-40 border-r border-b bg-muted/50 px-2 py-2 text-center text-xs font-medium"
                 >
-                  <span className="block truncate">{s.subjectName}</span>
+                  <span className="block break-words whitespace-normal">
+                    {s.subjectName}
+                  </span>
                 </th>
               ))}
               {subjectOnly ? null : (

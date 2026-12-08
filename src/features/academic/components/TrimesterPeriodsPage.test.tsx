@@ -13,6 +13,13 @@ interface YearsState {
 }
 
 let years: YearsState
+let periods: {
+  id: string
+  academicYearId: number
+  trimester: number
+  startDate: string
+  endDate: string
+}[] = []
 const periodsCalls: (number | null | undefined)[] = []
 
 vi.mock("@/features/catalog/hooks/useCatalog", () => ({
@@ -22,7 +29,7 @@ vi.mock("@/features/catalog/hooks/useCatalog", () => ({
 vi.mock("../hooks/useAcademic", () => ({
   useTrimesterPeriods: (id: number | null | undefined) => {
     periodsCalls.push(id)
-    return { data: [], isLoading: false }
+    return { data: periods, isLoading: false }
   },
   useCreateTrimesterPeriod: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateTrimesterPeriod: () => ({ mutate: vi.fn(), isPending: false }),
@@ -35,6 +42,7 @@ const y2027 = { id: 3, year: 2027, active: false, closed: false }
 
 beforeEach(() => {
   periodsCalls.length = 0
+  periods = []
   years = { data: [y2025, y2026, y2027], isLoading: false, isError: false }
 })
 
@@ -94,5 +102,40 @@ describe("TrimesterPeriodsPage", () => {
     expect(
       screen.queryByText(/No hay una gestión activa/)
     ).not.toBeInTheDocument()
+  })
+
+  it("keeps a trimester inside the year and after the one before it", async () => {
+    periods = [
+      {
+        id: "p1",
+        academicYearId: 2,
+        trimester: 1,
+        startDate: "2026-02-02",
+        endDate: "2026-05-15",
+      },
+    ]
+    render(<TrimesterPeriodsPage />)
+
+    const start = screen.getByLabelText("Inicio", { selector: "#start-2" })
+    const end = screen.getByLabelText("Fin", { selector: "#end-2" })
+    expect(start).toHaveAttribute("min", "2026-05-16")
+    expect(end).toHaveAttribute("max", "2026-12-31")
+
+    await userEvent.type(start, "2026-05-10")
+    await userEvent.type(end, "2026-08-28")
+    expect(
+      screen.getByText("Debe empezar después de que termine el 1er trimestre.")
+    ).toBeInTheDocument()
+
+    await userEvent.clear(start)
+    await userEvent.type(start, "2026-05-18")
+    await userEvent.clear(end)
+    await userEvent.type(end, "2027-01-15")
+    expect(
+      screen.getByText("Las fechas deben estar dentro de la gestión 2026.")
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByRole("button", { name: "Configurar" })[0]
+    ).toBeDisabled()
   })
 })

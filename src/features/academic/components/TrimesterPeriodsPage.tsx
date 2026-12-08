@@ -15,13 +15,16 @@ import {
   useUpdateTrimesterPeriod,
 } from "../hooks/useAcademic"
 import type { TrimesterPeriod } from "../types"
+import {
+  TRIMESTER_ORDINAL as ORDINAL,
+  trimesterDateBounds,
+  trimesterDateError,
+} from "../utils/trimesterDates"
 
-/** The school year holds exactly three trimesters, so the ordinal table covers all of them. */
+/** The school year holds exactly three trimesters; `TRIMESTER_ORDINAL` names each of them. */
 type Trimester = 1 | 2 | 3
 
 const TRIMESTERS = [1, 2, 3] as const satisfies readonly Trimester[]
-
-const ORDINAL: Record<Trimester, string> = { 1: "1er", 2: "2do", 3: "3er" }
 
 export function TrimesterPeriodsPage() {
   const yearsQuery = useAcademicYears()
@@ -97,6 +100,8 @@ export function TrimesterPeriodsPage() {
                       trimester={t}
                       academicYearId={academicYearId}
                       existing={existing}
+                      year={selectedYear?.year ?? null}
+                      periods={periodsQuery.data ?? []}
                       readOnly={closed}
                     />
                   )
@@ -114,6 +119,10 @@ interface TrimesterCardProps {
   trimester: Trimester
   academicYearId: number
   existing: TrimesterPeriod | null
+  /** Año calendario de la gestión; nulo mientras no se conoce. */
+  year: number | null
+  /** Todos los períodos ya guardados de la gestión, para el orden entre trimestres. */
+  periods: readonly TrimesterPeriod[]
   /** Gestión cerrada: la API respondería 409, así que ni se ofrece editar. */
   readOnly: boolean
 }
@@ -122,6 +131,8 @@ function TrimesterCard({
   trimester,
   academicYearId,
   existing,
+  year,
+  periods,
   readOnly,
 }: TrimesterCardProps) {
   const [start, setStart] = useState(existing?.startDate ?? "")
@@ -133,7 +144,10 @@ function TrimesterCard({
   const remove = useDeleteTrimesterPeriod()
 
   const saving = create.isPending || update.isPending
-  const valid = start !== "" && end !== "" && start <= end
+  const dateError = trimesterDateError(year, trimester, start, end, periods)
+  const valid = start !== "" && end !== "" && dateError === null
+  const bounds =
+    year === null ? undefined : trimesterDateBounds(year, trimester, periods)
 
   const save = () => {
     if (readOnly || !valid) return
@@ -173,6 +187,8 @@ function TrimesterCard({
           id={`start-${trimester}`}
           type="date"
           value={start}
+          min={bounds?.min}
+          max={bounds?.max}
           disabled={readOnly}
           onChange={(e) => setStart(e.target.value)}
         />
@@ -183,14 +199,14 @@ function TrimesterCard({
           id={`end-${trimester}`}
           type="date"
           value={end}
+          min={bounds?.min}
+          max={bounds?.max}
           disabled={readOnly}
           onChange={(e) => setEnd(e.target.value)}
         />
       </Field>
-      {start !== "" && end !== "" && start > end ? (
-        <p className="text-xs text-destructive">
-          El inicio no puede ser posterior al fin.
-        </p>
+      {dateError ? (
+        <p className="text-xs text-destructive">{dateError}</p>
       ) : null}
 
       <div className="flex items-center gap-2">

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import userEvent from "@testing-library/user-event"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Pdc } from "../types"
 
@@ -14,7 +15,13 @@ vi.mock("../hooks/usePdc", () => ({
 
 import { PdcProgressDialog } from "./PdcProgressDialog"
 
-const plan = { id: "p-1", planNumber: 3, courseName: "1ro A" } as Pdc
+const plan = {
+  id: "p-1",
+  planNumber: 3,
+  courseName: "1ro A",
+  periodStart: "2026-11-02",
+  periodEnd: "2026-11-27",
+} as Pdc
 
 const entry = {
   id: "e-1",
@@ -77,5 +84,39 @@ describe("PdcProgressDialog", () => {
     expect(
       screen.queryByText("Aún no hay avances registrados.")
     ).not.toBeInTheDocument()
+  })
+
+  describe("on a fixed day", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 8, 10, 0))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    // Progress is what was already done, and it belongs to this plan.
+    it("keeps the progress day between the plan's start and today", async () => {
+      render(<PdcProgressDialog pdc={plan} onClose={vi.fn()} />)
+
+      const date = screen.getByLabelText("Fecha")
+      expect(date).toHaveAttribute("min", "2026-11-02")
+      expect(date).toHaveAttribute("max", "2026-12-08")
+
+      await userEvent.type(screen.getByLabelText("Contenido avanzado"), "Suma")
+      await userEvent.type(date, "2026-12-20")
+      expect(
+        screen.getByText("La fecha del avance no puede ser futura.")
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole("button", { name: "Registrar avance" })
+      ).toBeDisabled()
+
+      await userEvent.clear(date)
+      await userEvent.type(date, "2026-10-01")
+      expect(
+        screen.getByText(
+          "La fecha del avance no puede ser anterior al inicio del PDC."
+        )
+      ).toBeInTheDocument()
+    })
   })
 })

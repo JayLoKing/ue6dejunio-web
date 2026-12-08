@@ -19,8 +19,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+import { useAcademicYears } from "@/features/catalog/hooks/useCatalog"
+import { activeAcademicYear } from "@/features/catalog/utils/activeAcademicYear"
+import { yearBoundsIso } from "@/lib/dates"
+
 import { useCreatePdc } from "../hooks/usePdc"
 import type { Pdc } from "../types"
+import { pdcPeriodError } from "../utils/pdcDates"
 
 export interface PdcCreateDialogProps {
   open: boolean
@@ -53,11 +58,17 @@ export function PdcCreateDialog({
   const [periodStart, setPeriodStart] = useState("")
   const [periodEnd, setPeriodEnd] = useState("")
 
+  // A teacher plans in the active gestión only. The page has already fetched the years, so this
+  // reads the cache rather than asking again.
+  const year = activeAcademicYear(useAcademicYears().data)?.year ?? null
+  const bounds = year === null ? undefined : yearBoundsIso(year)
+  const periodError = pdcPeriodError(year, periodStart, periodEnd)
+
   const valid =
     courseId !== "" &&
     periodStart !== "" &&
     periodEnd !== "" &&
-    periodStart <= periodEnd
+    periodError === null
 
   const submit = () =>
     create.mutate(
@@ -131,6 +142,8 @@ export function PdcCreateDialog({
             <Input
               id="pdc-start"
               type="date"
+              min={bounds?.min}
+              max={bounds?.max}
               value={periodStart}
               onChange={(e) => setPeriodStart(e.target.value)}
             />
@@ -140,11 +153,16 @@ export function PdcCreateDialog({
             <Input
               id="pdc-end"
               type="date"
+              min={bounds?.min}
+              max={bounds?.max}
               value={periodEnd}
               onChange={(e) => setPeriodEnd(e.target.value)}
             />
           </Field>
         </div>
+        {periodError ? (
+          <p className="text-xs text-destructive">{periodError}</p>
+        ) : null}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>

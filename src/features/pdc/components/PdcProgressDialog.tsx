@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge"
 
 import { useAddProgress, usePdcProgress } from "../hooks/usePdc"
 import { planLabel } from "../utils/planLabel"
+import { progressDateBounds, progressDateError } from "../utils/pdcDates"
 import type { Pdc } from "../types"
 
 export interface PdcProgressDialogProps {
@@ -41,6 +42,8 @@ export function PdcProgressDialog({
   const [content, setContent] = useState("")
   const [percentage, setPercentage] = useState("")
   const [observations, setObservations] = useState("")
+  const dateError = pdc ? progressDateError(date, pdc.periodStart) : null
+  const dateBounds = pdc ? progressDateBounds(pdc.periodStart) : undefined
 
   const reset = () => {
     setDate("")
@@ -50,7 +53,7 @@ export function PdcProgressDialog({
   }
 
   const submit = () => {
-    if (!pdc) return
+    if (!pdc || dateError !== null) return
     add.mutate(
       {
         progressDate: date || undefined,
@@ -79,9 +82,14 @@ export function PdcProgressDialog({
                 <Input
                   id="pr-date"
                   type="date"
+                  min={dateBounds?.min}
+                  max={dateBounds?.max}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                 />
+                {dateError ? (
+                  <p className="text-xs text-destructive">{dateError}</p>
+                ) : null}
               </Field>
               <Field>
                 <FieldLabel htmlFor="pr-pct">% Avance</FieldLabel>
@@ -117,7 +125,11 @@ export function PdcProgressDialog({
             <div className="flex justify-end">
               <Button
                 className="bg-brand text-brand-foreground hover:bg-brand/90"
-                disabled={add.isPending || (!content && !percentage)}
+                disabled={
+                  add.isPending ||
+                  (!content && !percentage) ||
+                  dateError !== null
+                }
                 onClick={submit}
               >
                 {add.isPending ? "Guardando…" : "Registrar avance"}

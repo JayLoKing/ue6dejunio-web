@@ -104,6 +104,8 @@ const plan = (
     courseName: "1ro A",
     homeroomTeacherName: "Docente",
     trimester: 1,
+    periodStart: "2026-03-02",
+    periodEnd: "2026-03-27",
     areaCount: 3,
     significantAdaptationCount: 0,
     status,

@@ -27,6 +27,8 @@ import { PdcSubjectStep } from "./PdcSubjectStep"
 import type { Pdc, UpdatePdcPayload } from "../types"
 import { DEFAULT_HOLISTIC_OBJECTIVE } from "../utils/holisticObjective"
 import { isEditable } from "../utils/status"
+import { pdcPeriodError, planYear } from "../utils/pdcDates"
+import { yearBoundsIso } from "@/lib/dates"
 import { trimmed } from "@/lib/trimmed"
 
 /**
@@ -264,6 +266,11 @@ interface GeneralStepProps {
 function GeneralStep({ plan, saving, onSave, onCancel }: GeneralStepProps) {
   const [periodStart, setPeriodStart] = useState(plan.periodStart)
   const [periodEnd, setPeriodEnd] = useState(plan.periodEnd)
+  // The gestión is read from the saved start, not the one being typed, so moving the period into
+  // another year is caught instead of redefining the year it is checked against.
+  const year = planYear(plan.periodStart)
+  const bounds = yearBoundsIso(year)
+  const periodError = pdcPeriodError(year, periodStart, periodEnd)
   // A plan that has not been given an objective starts from the template's own, which is the level's
   // objective and reads the same on every plan of the year.
   const [holisticObjective, setHolisticObjective] = useState(
@@ -297,6 +304,8 @@ function GeneralStep({ plan, saving, onSave, onCancel }: GeneralStepProps) {
           <Input
             id="pdc-period-start"
             type="date"
+            min={bounds.min}
+            max={bounds.max}
             value={periodStart}
             onChange={(e) => setPeriodStart(e.target.value)}
           />
@@ -306,11 +315,16 @@ function GeneralStep({ plan, saving, onSave, onCancel }: GeneralStepProps) {
           <Input
             id="pdc-period-end"
             type="date"
+            min={bounds.min}
+            max={bounds.max}
             value={periodEnd}
             onChange={(e) => setPeriodEnd(e.target.value)}
           />
         </Field>
       </div>
+      {periodError ? (
+        <p className="text-xs text-destructive">{periodError}</p>
+      ) : null}
 
       <Field>
         <FieldLabel htmlFor="pdc-holistic">
@@ -331,7 +345,7 @@ function GeneralStep({ plan, saving, onSave, onCancel }: GeneralStepProps) {
         <Button
           type="button"
           className="bg-brand text-brand-foreground hover:bg-brand/90"
-          disabled={saving}
+          disabled={saving || periodError !== null}
           onClick={() =>
             onSave({
               period_start: periodStart,

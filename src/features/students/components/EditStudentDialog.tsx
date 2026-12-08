@@ -35,6 +35,7 @@ import {
   type StudentEditValues,
 } from "../models/schemas/student-schemas"
 import type { StudentDetail } from "../types"
+import { birthDateBounds } from "../utils/birthDate"
 
 export interface EditStudentDialogProps {
   /** El estudiante a editar. Null cierra el diálogo. */
@@ -128,6 +129,7 @@ interface EditStudentFormProps {
 function EditStudentForm({ student, onClose }: EditStudentFormProps) {
   const update = useUpdateStudent()
   const [conflict, setConflict] = useState<string | null>(null)
+  const birthBounds = birthDateBounds()
   const {
     register,
     handleSubmit,
@@ -213,6 +215,8 @@ function EditStudentForm({ student, onClose }: EditStudentFormProps) {
             <Input
               id="edit-birthDate"
               type="date"
+              min={birthBounds.min}
+              max={birthBounds.max}
               aria-invalid={Boolean(errors.birthDate) || undefined}
               {...register("birthDate")}
             />

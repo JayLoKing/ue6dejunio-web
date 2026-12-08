@@ -23,6 +23,7 @@ import {
   type StudentFormValues,
 } from "../models/schemas/student-schemas"
 import { useEnrollSingle } from "../hooks/useEnroll"
+import { birthDateBounds } from "../utils/birthDate"
 import type { EnrollResponse } from "../models/response/enroll-response"
 import { EnrollResultSummary } from "./EnrollResultSummary"
 
@@ -54,6 +55,7 @@ export function ManualEnrollForm({
   })
 
   const enroll = useEnrollSingle()
+  const birthBounds = birthDateBounds()
   const [skipped, setSkipped] = useState<EnrollResponse | null>(null)
 
   const onSubmit = handleSubmit(async (values) => {
@@ -150,6 +152,8 @@ export function ManualEnrollForm({
             <Input
               id="birthDate"
               type="date"
+              min={birthBounds.min}
+              max={birthBounds.max}
               aria-invalid={Boolean(errors.birthDate) || undefined}
               {...register("birthDate")}
             />

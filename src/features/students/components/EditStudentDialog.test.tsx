@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { AxiosError, type AxiosResponse } from "axios"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const useStudentDetail = vi.hoisted(() => vi.fn())
 const mutateAsync = vi.hoisted(() => vi.fn())
@@ -110,6 +110,30 @@ describe("EditStudentDialog", () => {
       await screen.findByText("La fecha de nacimiento debe ser pasada")
     ).toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  describe("on a fixed day", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(2026, 11, 8, 10, 0))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it("refuses a student younger than 4 or older than 25", async () => {
+      open()
+
+      const birth = screen.getByLabelText("Fecha de nacimiento")
+      expect(birth).toHaveAttribute("min", "2000-12-09")
+      expect(birth).toHaveAttribute("max", "2022-12-08")
+
+      await userEvent.type(birth, "2024-01-01")
+      await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+
+      expect(
+        await screen.findByText("La edad debe estar entre 4 y 25 años")
+      ).toBeInTheDocument()
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
   })
 
   it("shows why the API refused a RUDE or CI already taken, and stays open", async () => {

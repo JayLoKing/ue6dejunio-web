@@ -1,11 +1,23 @@
 import { z } from "zod"
 
+import { birthDateError } from "../../utils/birthDate"
+
+/** Suma el error de `birthDateError` al campo, para que se muestre con los demás. */
+const checkBirthDate = (v: string, ctx: z.RefinementCtx): void => {
+  if (v === "") return
+  const message = birthDateError(v)
+  if (message) ctx.addIssue({ code: "custom", message })
+}
+
 export const studentPayloadSchema = z.object({
   rudeCode: z.string().min(1, "RUDE requerido").max(20),
   identityCard: z.string().min(1, "CI requerida").max(15),
   names: z.string().min(1, "Nombres requeridos").max(100),
   lastNames: z.string().min(1, "Apellidos requeridos").max(100),
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato yyyy-MM-dd"),
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato yyyy-MM-dd")
+    .superRefine(checkBirthDate),
   gender: z.enum(["M", "F"]),
 })
 
@@ -15,17 +27,6 @@ export const studentPayloadSchema = z.object({
  * hace con la ficha completa en la mano.
  */
 export type StudentFormValues = z.infer<typeof studentPayloadSchema>
-
-const pad = (n: number): string => String(n).padStart(2, "0")
-
-/**
- * Hoy como yyyy-MM-dd en la hora local, armado campo por campo: `toISOString` da la fecha en UTC, y
- * de noche en Bolivia ya sería mañana.
- */
-const todayIso = (): string => {
-  const d = new Date()
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 /**
  * Lo que pide la edición de un estudiante: el espejo de `UpdateStudentRequest` de la API. Sólo los
@@ -50,9 +51,7 @@ export const updateStudentSchema = z.object({
     .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), {
       message: "Formato yyyy-MM-dd",
     })
-    .refine((v) => v === "" || v < todayIso(), {
-      message: "La fecha de nacimiento debe ser pasada",
-    }),
+    .superRefine(checkBirthDate),
   gender: z.enum(["", "M", "F"]),
 })
 

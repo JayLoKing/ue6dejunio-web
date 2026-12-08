@@ -8,7 +8,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * Por qué una fecha de nacimiento no vale, o `null` si vale. La aplican la inscripción manual y la
- * edición de la ficha; la importación masiva (PDF del SIE o planilla) no pasa por acá, para no
+ * edición de la ficha; la importación masiva (PDF del SIE o planilla) no pasa por aquí, para no
  * frenar una nómina entera por un dato viejo. Un valor con otro formato lo rechaza el chequeo de
  * formato del esquema, no este.
  */

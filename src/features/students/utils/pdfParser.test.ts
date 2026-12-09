@@ -49,6 +49,17 @@ describe("parseSpanishDate", () => {
     expect(parseSpanishDate("5 de brumario de 2014")).toBeNull()
     expect(parseSpanishDate("05/03/2014")).toBeNull()
   })
+
+  it("refuses a day the month does not have", () => {
+    expect(parseSpanishDate("31 de febrero de 2015")).toBeNull()
+    expect(parseSpanishDate("29 de febrero de 2015")).toBeNull()
+    expect(parseSpanishDate("31 de abril de 2015")).toBeNull()
+    expect(parseSpanishDate("0 de marzo de 2015")).toBeNull()
+  })
+
+  it("accepts the 29th of February of a leap year", () => {
+    expect(parseSpanishDate("29 de febrero de 2016")).toBe("2016-02-29")
+  })
 })
 
 describe("splitFullName", () => {
@@ -196,6 +207,29 @@ describe("studentRowsFromItems", () => {
     )
 
     expect(rows).toEqual([])
+  })
+
+  /**
+   * A date the SIE printed wrong is one bad cell, not a reason to lose the student. The row is
+   * kept without a birth date and carries the text it could not read, so the form can say so.
+   */
+  it("keeps a row whose date does not exist, without the date", () => {
+    const rows = studentRowsFromItems(
+      row(
+        "1",
+        700,
+        "1234567890123",
+        "9876543",
+        "QUISPE MAMANI ANA",
+        "F",
+        "31 de febrero de 2015"
+      ),
+      0
+    )
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0].birthDate).toBeUndefined()
+    expect(rows[0].invalidBirthDate).toBe("31 de febrero de 2015")
   })
 
   // pdfjs sometimes sets the carnet a fraction of a point above the RUDE on the same line; read in

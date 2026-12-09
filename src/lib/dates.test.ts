@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { addDaysIso, fullYearsAt, minusYearsIso, todayIso } from "./dates"
+import {
+  addDaysIso,
+  fullYearsAt,
+  minusYearsIso,
+  todayIso,
+  isCalendarIso,
+} from "./dates"
 
 describe("todayIso", () => {
   afterEach(() => vi.useRealTimers())
@@ -33,5 +39,20 @@ describe("fullYearsAt", () => {
     expect(fullYearsAt("2022-12-08", "2026-12-08")).toBe(4)
     expect(fullYearsAt("2022-12-09", "2026-12-08")).toBe(3)
     expect(fullYearsAt("2001-01-01", "2026-12-31")).toBe(25)
+  })
+})
+
+describe("isCalendarIso", () => {
+  it("accepts a day that exists, leap days included", () => {
+    expect(isCalendarIso("2016-02-29")).toBe(true)
+    expect(isCalendarIso("2026-12-31")).toBe(true)
+  })
+
+  it("refuses a day the month does not have, or another shape", () => {
+    expect(isCalendarIso("2015-02-29")).toBe(false)
+    expect(isCalendarIso("2015-04-31")).toBe(false)
+    expect(isCalendarIso("2015-13-01")).toBe(false)
+    expect(isCalendarIso("2015-03-00")).toBe(false)
+    expect(isCalendarIso("05/03/2014")).toBe(false)
   })
 })

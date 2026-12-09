@@ -20,6 +20,8 @@ export interface ParsedStudentRow extends StudentPayload {
   rowIndex: number
   rawFullName: string
   fullName: string
+  /** La fecha del archivo que no es un día real, tal como venía; la fila entra sin fecha. */
+  invalidBirthDate?: string
 }
 
 /** El curso que dice la cabecera de la nómina, con los nombres que usa el catálogo de cursos. */

@@ -1,3 +1,5 @@
+import { isCalendarIso } from "@/lib/dates"
+
 import type { Gender, ParsedStudentRow } from "../types"
 
 /** Un fragmento de texto del PDF con su posición. Lo arma el servicio que lee el archivo. */
@@ -52,7 +54,10 @@ export const parseSpanishDate = (raw: string): string | null => {
   const month = SPANISH_MONTHS[cleanMonth(match[2])]
   const year = match[3]
   if (!month) return null
-  return `${year}-${month}-${day}`
+  // "31 de febrero" tiene la forma y no el día: devolverlo mandaría a la API una fecha que no
+  // existe, y la API rechaza el lote entero por ella.
+  const iso = `${year}-${month}-${day}`
+  return isCalendarIso(iso) ? iso : null
 }
 
 export const splitFullName = (
@@ -84,7 +89,9 @@ interface PageRowResult {
   carnet: string
   fullNameRaw: string
   gender: Gender
-  birthDate: string
+  birthDate?: string
+  /** El texto de una fecha que no se pudo leer como día real, para avisarlo; la fila sigue. */
+  invalidBirthDate?: string
 }
 
 const RUDE_TOKEN_RE = /^\d{10,16}[A-Z]?$/i
@@ -150,10 +157,10 @@ const parseRowBag = (bag: TextItem[]): PageRowResult | null => {
     .replace(/\s+/g, " ")
   const dateMatch = dateText.match(DATE_RE)
   if (!dateMatch) return null
-  const birthDate = parseSpanishDate(
-    `${dateMatch[1]} de ${dateMatch[2]} de ${dateMatch[3]}`
-  )
-  if (!birthDate) return null
+  // Sin la fecha la fila no se reconoce como estudiante, pero una fecha mal impresa ("31 de
+  // febrero") es un dato malo, no una fila ajena: el estudiante entra sin fecha y se avisa.
+  const printedDate = `${dateMatch[1]} de ${dateMatch[2]} de ${dateMatch[3]}`
+  const birthDate = parseSpanishDate(printedDate) ?? undefined
 
   // 4. Full name: items between carnet and gender by X (any Y in row band)
   const nameLeftX = carnetItem.x + carnetItem.width + 2
@@ -177,6 +184,7 @@ const parseRowBag = (bag: TextItem[]): PageRowResult | null => {
     fullNameRaw,
     gender,
     birthDate,
+    ...(birthDate ? {} : { invalidBirthDate: printedDate }),
   }
 }
 
@@ -241,6 +249,9 @@ export const studentRowsFromItems = (
       rawFullName: parsed.fullNameRaw,
       fullName,
       birthDate: parsed.birthDate,
+      ...(parsed.invalidBirthDate
+        ? { invalidBirthDate: parsed.invalidBirthDate }
+        : {}),
       gender: parsed.gender,
     })
   }

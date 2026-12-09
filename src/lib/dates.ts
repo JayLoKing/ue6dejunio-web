@@ -20,6 +20,17 @@ const partsOf = (iso: string): [number, number, number] => {
   return [y, m, d]
 }
 
+/**
+ * Whether `iso` is a `yyyy-MM-dd` day that exists: "2015-02-31" has the shape and no day. Built
+ * back through `new Date`, which rolls an impossible day into the next month, so a round trip that
+ * changes the text means the day was not there.
+ */
+export const isCalendarIso = (iso: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false
+  const [y, m, d] = partsOf(iso)
+  return isoOfDate(new Date(y, m - 1, d)) === iso
+}
+
 /** Today in local time. */
 export const todayIso = (): string => isoOfDate(new Date())
 

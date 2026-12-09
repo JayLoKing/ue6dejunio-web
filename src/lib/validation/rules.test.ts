@@ -201,33 +201,43 @@ describe("emailString", () => {
   })
 })
 
-// Optional phone on users, profile and handover.
+// Optional Bolivian phone on users, profile and handover.
 describe("phoneString", () => {
   const schema = phoneString()
+  const BOLIVIAN_PHONE =
+    "Ingresa un número de Bolivia válido: celular de 8 dígitos (6 o 7 al inicio) o fijo de 7 dígitos."
 
   it("is optional: absent and empty both pass", () => {
     expect(errorOf(schema, undefined)).toBeUndefined()
     expect(errorOf(schema, "")).toBeUndefined()
   })
 
-  it("accepts digits, plus, hyphen and inner spaces", () => {
-    expect(errorOf(schema, "+591 7-1234567")).toBeUndefined()
+  it("accepts a mobile of 8 digits starting with 6 or 7", () => {
+    expect(errorOf(schema, "70123456")).toBeUndefined()
+    expect(errorOf(schema, "61234567")).toBeUndefined()
+  })
+
+  it("accepts a landline of 7 digits starting with the department code", () => {
+    expect(errorOf(schema, "4412345")).toBeUndefined()
+    expect(errorOf(schema, "2212345")).toBeUndefined()
+    expect(errorOf(schema, "3312345")).toBeUndefined()
   })
 
   it("trims surrounding spaces", () => {
     expect(parsed(schema, "  71234567 ")).toBe("71234567")
   })
 
-  it("rejects letters, parentheses and dots", () => {
-    expect(errorOf(schema, "7123abc")).toBe("Teléfono: solo números, + y -")
-    expect(errorOf(schema, "(591)712")).toBe("Teléfono: solo números, + y -")
-    expect(errorOf(schema, "712.345")).toBe("Teléfono: solo números, + y -")
-  })
-
-  it("caps the trimmed value at 20 characters", () => {
-    expect(errorOf(schema, "1".repeat(20))).toBeUndefined()
-    expect(errorOf(schema, ` ${"1".repeat(20)} `)).toBeUndefined()
-    expect(errorOf(schema, "1".repeat(21))).toBe("Teléfono muy largo")
+  it.each([
+    "0003432",
+    "80123456",
+    "7012345",
+    "701234567",
+    "5412345",
+    "+591 71234567",
+    "7123-4567",
+    "7123abc",
+  ])("rejects %s", (value) => {
+    expect(errorOf(schema, value)).toBe(BOLIVIAN_PHONE)
   })
 })
 

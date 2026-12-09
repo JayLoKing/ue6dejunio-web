@@ -58,16 +58,35 @@ export const emailString = () =>
     .transform((s) => s.trim().toLowerCase())
     .pipe(z.string().email("Correo inválido").max(100, "Correo muy largo"))
 
-/** Phone: digits, +, -, spaces. Optional. */
+/**
+ * A Bolivian number, as the API checks it: a mobile is 8 digits starting with 6 or 7, a landline
+ * is 7 digits starting with the department code (2, 3 or 4). Digits only, no country prefix.
+ */
+export const BOLIVIAN_PHONE_PATTERN = /^(?:[67]\d{7}|[234]\d{6})$/
+
+export const BOLIVIAN_PHONE_MESSAGE =
+  "Ingresa un número de Bolivia válido: celular de 8 dígitos (6 o 7 al inicio) o fijo de 7 dígitos."
+
+/**
+ * What every phone input carries: the numeric keypad on a phone, and a stop at the longest Bolivian
+ * number (a mobile, 8 digits), so a ninth digit cannot be typed at all.
+ */
+export const phoneInputProps = {
+  type: "tel",
+  inputMode: "numeric",
+  maxLength: 8,
+  autoComplete: "tel-national",
+} as const
+
+/** Phone: optional; when present, a Bolivian mobile or landline. */
 export const phoneString = () =>
   z
     .string()
     .transform((s) => s.trim())
     .pipe(
-      z
-        .string()
-        .max(20, "Teléfono muy largo")
-        .regex(/^[-0-9+ ]*$/, "Teléfono: solo números, + y -")
+      z.string().refine((v) => v === "" || BOLIVIAN_PHONE_PATTERN.test(v), {
+        message: BOLIVIAN_PHONE_MESSAGE,
+      })
     )
     .optional()
     .or(z.literal(""))

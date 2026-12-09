@@ -21,6 +21,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { phoneInputProps } from "@/lib/validation/rules"
 import { useAuthStore } from "@/features/auth/store/authStore"
 import { roleLabel } from "@/lib/labels"
 
@@ -242,6 +243,7 @@ function DetailsStep({
           <FieldLabel htmlFor="handover-phone">Teléfono</FieldLabel>
           <Input
             id="handover-phone"
+            {...phoneInputProps}
             aria-invalid={Boolean(errors.phone) || undefined}
             {...register("phone")}
           />

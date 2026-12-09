@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/field"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { phoneInputProps } from "@/lib/validation/rules"
 import {
   Select,
   SelectContent,
@@ -216,6 +217,7 @@ export function CreateUserDialog() {
               <FieldLabel htmlFor="phone">Teléfono</FieldLabel>
               <Input
                 id="phone"
+                {...phoneInputProps}
                 aria-invalid={Boolean(errors.phone) || undefined}
                 {...register("phone")}
               />

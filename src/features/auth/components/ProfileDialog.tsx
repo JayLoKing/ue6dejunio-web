@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/field"
 import { PasswordInput } from "@/components/shared/PasswordInput"
 import { Input } from "@/components/ui/input"
-import { stripWhitespace } from "@/lib/validation/rules"
+import { stripWhitespace, phoneInputProps } from "@/lib/validation/rules"
 import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 import { roleLabel } from "@/lib/labels"
 
@@ -155,6 +155,7 @@ function ProfileForm({
           <FieldLabel htmlFor="profile-phone">Teléfono</FieldLabel>
           <Input
             id="profile-phone"
+            {...phoneInputProps}
             aria-invalid={Boolean(errors.phone) || undefined}
             {...register("phone")}
           />

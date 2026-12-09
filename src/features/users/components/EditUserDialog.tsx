@@ -19,6 +19,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { phoneInputProps } from "@/lib/validation/rules"
 import {
   Select,
   SelectContent,
@@ -190,6 +191,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
                 <FieldLabel htmlFor="edit-phone">Teléfono</FieldLabel>
                 <Input
                   id="edit-phone"
+                  {...phoneInputProps}
                   aria-invalid={Boolean(errors.phone) || undefined}
                   {...register("phone")}
                 />

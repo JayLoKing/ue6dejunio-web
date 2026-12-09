@@ -188,3 +188,28 @@ describe("EditUserDialog — campos que rechaza la API", () => {
     )
   })
 })
+
+describe("EditUserDialog — teléfono", () => {
+  beforeEach(() => mutateAsync.mockClear())
+
+  it("ofrece el teclado numérico y corta en 8 dígitos", () => {
+    render(<EditUserDialog user={user} onClose={() => {}} />)
+
+    const phone = screen.getByLabelText("Teléfono")
+    expect(phone).toHaveAttribute("inputmode", "numeric")
+    expect(phone).toHaveAttribute("maxlength", "8")
+  })
+
+  it("rechaza un número que no es de Bolivia sin llamar a la API", async () => {
+    render(<EditUserDialog user={user} onClose={() => {}} />)
+
+    await userEvent.clear(screen.getByLabelText("Teléfono"))
+    await userEvent.type(screen.getByLabelText("Teléfono"), "0003432")
+    await save()
+
+    expect(
+      await screen.findByText(/Ingresa un número de Bolivia válido/)
+    ).toBeInTheDocument()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+})

@@ -7,6 +7,8 @@ import axios, {
 } from "axios"
 import { toast } from "sonner"
 
+import { fieldErrorsFromBody } from "./serverFieldErrors"
+
 const baseURL: string = env.VITE_API_URL
 
 interface ApiErrorPayload {
@@ -14,6 +16,7 @@ interface ApiErrorPayload {
   error?: string
   detail?: string
   title?: string
+  details?: unknown
 }
 
 /**
@@ -48,6 +51,7 @@ const STATUS_FALLBACKS: Readonly<Record<number, string>> = {
   400: INVALID_DATA,
   403: "No tienes permiso para realizar esta acción.",
   404: "No se encontró lo que buscabas. Actualiza la página e intenta de nuevo.",
+  409: "No se pudo completar la operación porque entra en conflicto con datos existentes.",
   422: INVALID_DATA,
   500: "Ocurrió un error inesperado en el servidor. Intenta de nuevo en unos minutos; si continúa, comunícate con el Director.",
   502: UNAVAILABLE,
@@ -104,6 +108,28 @@ const apiMessage = (data: ApiErrorBody | undefined): string | undefined => {
 const extractMessage = (error: AxiosError<ApiErrorBody>): string =>
   apiMessage(error.response?.data) ??
   fallbackFor(error, error.response?.status ?? 0)
+
+/** Cuántos campos rechazados entran en la descripción antes de resumir el resto. */
+const MAX_LISTED_FIELDS = 3
+
+/**
+ * La descripción del cartel: el código y, si la API dijo qué campos rechazó, lo que dice de cada
+ * uno. El mensaje general ("Hay datos inválidos…") no nombra el campo; sin esto, quien llena el
+ * formulario no sabe cuál corregir cuando el campo no está a la vista para marcarlo.
+ */
+const describeFailure = (
+  status: number,
+  data: ApiErrorBody | undefined
+): string => {
+  const messages = fieldErrorsFromBody(data).map(({ message }) => message)
+  const listed = messages.slice(0, MAX_LISTED_FIELDS)
+  const rest = messages.length - listed.length
+  return [
+    `Código ${status}`,
+    ...listed,
+    ...(rest > 0 ? [`y ${rest} más`] : []),
+  ].join(" · ")
+}
 
 /**
  * El `id` del cartel del 429. sonner reemplaza el que ya tiene ese id en lugar de apilar otro:
@@ -195,7 +221,9 @@ export const setupInterceptors = (instance: AxiosInstance): void => {
 
       toast.error(
         extractMessage(error),
-        status > 0 ? { description: `Código ${status}` } : undefined
+        status > 0
+          ? { description: describeFailure(status, error.response?.data) }
+          : undefined
       )
 
       return Promise.reject(error)

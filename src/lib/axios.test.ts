@@ -432,3 +432,72 @@ describe("el 429 del límite de pedidos", () => {
     expect(new Set(ids)).toEqual(new Set(["rate-limit"]))
   })
 })
+
+describe("el 409 y los campos que la API rechaza", () => {
+  /**
+   * Un 409 sin mensaje caía en el genérico ("Ocurrió un error inesperado"), que no dice que lo
+   * que choca son datos que ya existen.
+   */
+  it("explica un conflicto que llegó sin mensaje", async () => {
+    const client = clientRejectingWith(409, {})
+
+    await expect(client.post("/subjects")).rejects.toThrow()
+
+    expect(toastError).toHaveBeenCalledWith(
+      "No se pudo completar la operación porque entra en conflicto con datos existentes.",
+      { description: "Código 409" }
+    )
+  })
+
+  /**
+   * La API manda el mensaje general en `message` y lo que cada campo tiene mal en `details`. El
+   * cartel dice ambas cosas: el general como título y los campos en la descripción.
+   */
+  it("lista en la descripción lo que dice cada campo", async () => {
+    const client = clientRejectingWith(400, {
+      message:
+        "Hay datos inválidos en el formulario. Revisa los campos marcados e intenta de nuevo.",
+      details: [
+        { field: "phone", message: "Ingresa un número de Bolivia válido." },
+        { field: "names", message: "El nombre es obligatorio." },
+      ],
+    })
+
+    await expect(client.put("/users/1")).rejects.toThrow()
+
+    expect(toastError).toHaveBeenCalledWith(
+      "Hay datos inválidos en el formulario. Revisa los campos marcados e intenta de nuevo.",
+      {
+        description:
+          "Código 400 · Ingresa un número de Bolivia válido. · El nombre es obligatorio.",
+      }
+    )
+  })
+
+  it("no alarga el cartel con más de tres campos", async () => {
+    const client = clientRejectingWith(400, {
+      message: "Hay datos inválidos.",
+      details: ["a", "b", "c", "d", "e"].map((field) => ({
+        field,
+        message: `Mal ${field}.`,
+      })),
+    })
+
+    await expect(client.post("/students")).rejects.toThrow()
+
+    expect(toastError.mock.calls[0][1]).toEqual({
+      description: "Código 400 · Mal a. · Mal b. · Mal c. · y 2 más",
+    })
+  })
+
+  it("ignora un detalle sin mensaje", async () => {
+    const client = clientRejectingWith(400, {
+      message: "Hay datos inválidos.",
+      details: [{ field: "x", message: "  " }, "basura", null],
+    })
+
+    await expect(client.post("/students")).rejects.toThrow()
+
+    expect(toastError.mock.calls[0][1]).toEqual({ description: "Código 400" })
+  })
+})

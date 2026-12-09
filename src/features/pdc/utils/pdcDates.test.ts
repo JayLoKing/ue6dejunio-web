@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  changedPeriod,
   pdcPeriodError,
+  pdcTrimesterError,
+  trimesterContaining,
   progressDateBounds,
   progressDateError,
 } from "./pdcDates"
@@ -72,6 +75,66 @@ describe("progressDateBounds", () => {
     expect(progressDateBounds("2026-11-02", "2027-01-10")).toEqual({
       min: "2026-11-02",
       max: "2026-12-31",
+    })
+  })
+})
+
+const PERIODS = [
+  { trimester: 1, startDate: "2026-02-02", endDate: "2026-05-15" },
+  { trimester: 2, startDate: "2026-05-18", endDate: "2026-08-28" },
+  { trimester: 3, startDate: "2026-08-31", endDate: "2026-12-04" },
+]
+
+describe("trimesterContaining", () => {
+  it("finds the trimester whose range holds the day, edges included", () => {
+    expect(trimesterContaining(PERIODS, "2026-05-18")?.trimester).toBe(2)
+    expect(trimesterContaining(PERIODS, "2026-05-15")?.trimester).toBe(1)
+    expect(trimesterContaining(PERIODS, "2026-12-04")?.trimester).toBe(3)
+  })
+
+  it("finds nothing for a day between trimesters, an empty day or no periods", () => {
+    expect(trimesterContaining(PERIODS, "2026-05-16")).toBeUndefined()
+    expect(trimesterContaining(PERIODS, "")).toBeUndefined()
+    expect(trimesterContaining([], "2026-03-02")).toBeUndefined()
+  })
+})
+
+describe("pdcTrimesterError", () => {
+  it("accepts a period inside the trimester", () => {
+    expect(pdcTrimesterError(PERIODS[1], "2026-06-01", "2026-06-26")).toBeNull()
+  })
+
+  it("names the trimester and its days when a date falls outside", () => {
+    const msg =
+      "Las fechas deben estar dentro del 2do trimestre (18/05/2026 al 28/08/2026)."
+    expect(pdcTrimesterError(PERIODS[1], "2026-05-11", "2026-06-05")).toBe(msg)
+    expect(pdcTrimesterError(PERIODS[1], "2026-08-24", "2026-09-04")).toBe(msg)
+  })
+
+  it("leaves the check to the API when the trimester is not configured", () => {
+    expect(pdcTrimesterError(undefined, "2026-05-11", "2026-06-05")).toBeNull()
+  })
+
+  it("waits until both dates are typed", () => {
+    expect(pdcTrimesterError(PERIODS[1], "2026-01-05", "")).toBeNull()
+  })
+})
+
+describe("changedPeriod", () => {
+  const stored = { periodStart: "2026-06-01", periodEnd: "2026-06-26" }
+
+  it("sends nothing when the period was not touched", () => {
+    expect(changedPeriod(stored, "2026-06-01", "2026-06-26")).toEqual({})
+  })
+
+  it("sends both days when either one changed", () => {
+    expect(changedPeriod(stored, "2026-06-01", "2026-06-30")).toEqual({
+      period_start: "2026-06-01",
+      period_end: "2026-06-30",
+    })
+    expect(changedPeriod(stored, "2026-06-02", "2026-06-26")).toEqual({
+      period_start: "2026-06-02",
+      period_end: "2026-06-26",
     })
   })
 })

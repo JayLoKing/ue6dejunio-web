@@ -27,7 +27,7 @@ import { PdcSubjectStep } from "./PdcSubjectStep"
 import type { Pdc, UpdatePdcPayload } from "../types"
 import { DEFAULT_HOLISTIC_OBJECTIVE } from "../utils/holisticObjective"
 import { isEditable } from "../utils/status"
-import { pdcPeriodError, planYear } from "../utils/pdcDates"
+import { changedPeriod, pdcPeriodError, planYear } from "../utils/pdcDates"
 import { yearBoundsIso } from "@/lib/dates"
 import { trimmed } from "@/lib/trimmed"
 
@@ -348,8 +348,7 @@ function GeneralStep({ plan, saving, onSave, onCancel }: GeneralStepProps) {
           disabled={saving || periodError !== null}
           onClick={() =>
             onSave({
-              period_start: periodStart,
-              period_end: periodEnd,
+              ...changedPeriod(plan, periodStart, periodEnd),
               holisticObjective: trimmed(holisticObjective),
             })
           }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +21,8 @@ export interface ConfirmDialogProps {
   loading?: boolean
   onConfirm: () => void
   onOpenChange: (open: boolean) => void
+  /** Lo que va entre la descripción y los botones, p. ej. por qué la acción no se pudo hacer. */
+  children?: ReactNode
 }
 
 export function ConfirmDialog({
@@ -32,6 +35,7 @@ export function ConfirmDialog({
   loading,
   onConfirm,
   onOpenChange,
+  children,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -42,6 +46,7 @@ export function ConfirmDialog({
             <AlertDialogDescription>{description}</AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>
             {cancelLabel}

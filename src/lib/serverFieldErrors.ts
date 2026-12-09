@@ -30,6 +30,17 @@ export const apiFieldErrors = (error: unknown): ApiFieldError[] =>
   isAxiosError(error) ? fieldErrorsFromBody(error.response?.data) : []
 
 /**
+ * El mensaje que la API escribió en `message`, si lo hay. Sirve para dejar escrito junto a la acción
+ * lo que el cartel ya dijo, p. ej. por qué un borrado se rechazó con 409.
+ */
+export const apiErrorMessage = (error: unknown): string | null => {
+  if (!isAxiosError(error)) return null
+  const data: unknown = error.response?.data
+  if (!isRecord(data) || typeof data.message !== "string") return null
+  return data.message.trim() || null
+}
+
+/**
  * La forma comparable de un nombre de campo. La API nombra los campos como los tiene en Java
  * (`lastNames`) o como viajan en el JSON (`period_start`), y el formulario usa el suyo: sin
  * guiones bajos y en minúsculas, `period_start` y `periodStart` son el mismo. De una ruta anidada

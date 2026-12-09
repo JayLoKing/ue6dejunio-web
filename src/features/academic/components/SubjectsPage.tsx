@@ -2,7 +2,13 @@ import { useMemo, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
+import {
+  BanIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -27,10 +33,16 @@ import {
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { DataTablePagination } from "@/components/shared/DataTablePagination"
 import { trimmedString } from "@/lib/validation/rules"
+import {
+  apiErrorMessage,
+  applyServerFieldErrors,
+} from "@/lib/serverFieldErrors"
 import type { PageQuery } from "@/lib/types/pagination"
 import {
+  useActivateSubject,
   useAllKnowledgeAreas,
   useCreateSubject,
+  useDeactivateSubject,
   useDeleteSubject,
   useSubjectsAdmin,
   useUpdateSubject,
@@ -62,7 +74,10 @@ export function SubjectsPage() {
   const [limit, setLimit] = useState(10)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Subject | null>(null)
+  const [deactivating, setDeactivating] = useState<Subject | null>(null)
   const [deleting, setDeleting] = useState<Subject | null>(null)
+  // Por qué la API no dejó borrar: queda escrito en el diálogo, junto a la acción que falló.
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [status, setStatus] = useState<SubjectStatusFilter>("active")
 
   const query = useMemo<PageQuery>(
@@ -77,6 +92,8 @@ export function SubjectsPage() {
   const areas = useAllKnowledgeAreas()
   const create = useCreateSubject()
   const update = useUpdateSubject()
+  const deactivate = useDeactivateSubject()
+  const activate = useActivateSubject()
   const remove = useDeleteSubject()
 
   const form = useForm<FormValues>({
@@ -113,20 +130,16 @@ export function SubjectsPage() {
         })
       }
       setDialogOpen(false)
-    } catch {
-      /* toast via interceptor */
+    } catch (e) {
+      // El interceptor ya mostró el aviso; lo que la API rechazó por campo queda bajo ese campo.
+      applyServerFieldErrors(e, form.setError, ["name", "areaId"])
     }
   })
 
-  const reactivate = (s: Subject) =>
-    // La API acepta el cuerpo completo del PUT; se manda lo que la fila ya trae y solo cambia `active`.
-    update.mutate({
-      id: s.id,
-      name: s.name,
-      id_area: s.areaId,
-      technical: s.technical,
-      active: true,
-    })
+  const openDelete = (s: Subject) => {
+    setDeleteError(null)
+    setDeleting(s)
+  }
 
   const rows = data?.content ?? []
   const saving = create.isPending || update.isPending
@@ -206,11 +219,12 @@ export function SubjectsPage() {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="size-8 text-destructive"
-                      aria-label={`Eliminar ${s.name}`}
-                      onClick={() => setDeleting(s)}
+                      className="size-8"
+                      aria-label={`Desactivar ${s.name}`}
+                      title="Desactivar"
+                      onClick={() => setDeactivating(s)}
                     >
-                      <Trash2Icon className="size-4" />
+                      <BanIcon className="size-4" />
                     </Button>
                   ) : (
                     <Button
@@ -218,13 +232,23 @@ export function SubjectsPage() {
                       variant="outline"
                       className="h-8"
                       aria-label={`Reactivar ${s.name}`}
-                      disabled={update.isPending}
-                      onClick={() => reactivate(s)}
+                      disabled={activate.isPending}
+                      onClick={() => activate.mutate(s.id)}
                     >
                       <RotateCcwIcon data-icon="inline-start" />
                       Reactivar
                     </Button>
                   )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 text-destructive"
+                    aria-label={`Eliminar definitivamente ${s.name}`}
+                    title="Eliminar definitivamente"
+                    onClick={() => openDelete(s)}
+                  >
+                    <Trash2Icon className="size-4" />
+                  </Button>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -365,20 +389,57 @@ export function SubjectsPage() {
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(deleting)}
-        title="Eliminar materia"
+        open={Boolean(deactivating)}
+        title="Desactivar materia"
         description={
-          deleting ? `"${deleting.name}" será desactivada.` : undefined
+          deactivating
+            ? `"${deactivating.name}" dejará de ofrecerse para nuevas asignaciones. Su historial se conserva y puedes reactivarla cuando quieras.`
+            : undefined
         }
-        confirmLabel="Eliminar"
+        confirmLabel="Desactivar"
+        loading={deactivate.isPending}
+        onConfirm={() => {
+          if (!deactivating) return
+          deactivate.mutate(deactivating.id, {
+            onSettled: () => setDeactivating(null),
+          })
+        }}
+        onOpenChange={(o) => !o && setDeactivating(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        title="Eliminar definitivamente"
+        description={
+          deleting
+            ? `"${deleting.name}" se borrará para siempre. Solo es posible si la materia no tiene registros históricos (cursos asignados, notas, planes o asistencia); si los tiene, desactívala en su lugar.`
+            : undefined
+        }
+        confirmLabel="Eliminar definitivamente"
         destructive
         loading={remove.isPending}
         onConfirm={() => {
           if (!deleting) return
-          remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
+          setDeleteError(null)
+          remove.mutate(deleting.id, {
+            onSuccess: () => setDeleting(null),
+            onError: (e) =>
+              setDeleteError(
+                apiErrorMessage(e) ?? "No se pudo eliminar la materia."
+              ),
+          })
         }}
         onOpenChange={(o) => !o && setDeleting(null)}
-      />
+      >
+        {deleteError ? (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            {deleteError}
+          </p>
+        ) : null}
+      </ConfirmDialog>
     </div>
   )
 }

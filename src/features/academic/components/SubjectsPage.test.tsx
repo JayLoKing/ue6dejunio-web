@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { AxiosError, type AxiosResponse } from "axios"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SubjectsPage } from "./SubjectsPage"
@@ -24,6 +25,9 @@ const musica: Subject = {
 
 const listCalls: string[] = []
 const updateMutate = vi.fn()
+const deactivateMutate = vi.fn()
+const activateMutate = vi.fn()
+const deleteMutate = vi.fn()
 let isError = false
 
 vi.mock("../hooks/useAcademic", () => ({
@@ -56,12 +60,17 @@ vi.mock("../hooks/useAcademic", () => ({
     mutateAsync: vi.fn(),
     isPending: false,
   }),
-  useDeleteSubject: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteSubject: () => ({ mutate: deleteMutate, isPending: false }),
+  useDeactivateSubject: () => ({ mutate: deactivateMutate, isPending: false }),
+  useActivateSubject: () => ({ mutate: activateMutate, isPending: false }),
 }))
 
 beforeEach(() => {
   listCalls.length = 0
   updateMutate.mockClear()
+  deactivateMutate.mockReset()
+  activateMutate.mockReset()
+  deleteMutate.mockReset()
   isError = false
 })
 
@@ -97,19 +106,14 @@ describe("SubjectsPage status filter", () => {
     expect(screen.getByText("Música")).toBeInTheDocument()
   })
 
-  it("reactivates an inactive subject by sending active=true with its data", async () => {
+  it("reactivates an inactive subject through its own endpoint", async () => {
     render(<SubjectsPage />)
     await pick("Inactivas")
     await userEvent.click(
       screen.getByRole("button", { name: "Reactivar Música" })
     )
-    expect(updateMutate).toHaveBeenCalledWith({
-      id: "s-2",
-      name: "Música",
-      id_area: 2,
-      technical: true,
-      active: true,
-    })
+    expect(activateMutate).toHaveBeenCalledWith("s-2")
+    expect(updateMutate).not.toHaveBeenCalled()
   })
 
   it("says the list failed to load instead of claiming there are no subjects", () => {
@@ -117,5 +121,74 @@ describe("SubjectsPage status filter", () => {
     render(<SubjectsPage />)
     expect(screen.getByText(/No se pudieron cargar/)).toBeInTheDocument()
     expect(screen.queryByText("Sin materias.")).not.toBeInTheDocument()
+  })
+})
+
+const conflict = (message: string) =>
+  new AxiosError("409", AxiosError.ERR_BAD_REQUEST, undefined, null, {
+    status: 409,
+    statusText: "",
+    headers: {},
+    config: {},
+    data: { message },
+  } as AxiosResponse)
+
+describe("SubjectsPage lifecycle actions", () => {
+  // The API deactivates, it never deleted: the button said "Eliminar" and lied.
+  it("calls the action Desactivar and confirms before deactivating", async () => {
+    render(<SubjectsPage />)
+
+    expect(
+      screen.queryByRole("button", { name: "Eliminar Matemáticas" })
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole("button", { name: "Desactivar Matemáticas" })
+    )
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText("Desactivar materia")).toBeInTheDocument()
+    expect(deactivateMutate).not.toHaveBeenCalled()
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Desactivar" })
+    )
+    expect(deactivateMutate).toHaveBeenCalledWith("s-1", expect.anything())
+  })
+
+  it("explains that a hard delete needs a subject without history", async () => {
+    render(<SubjectsPage />)
+    await pick("Inactivas")
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eliminar definitivamente Música" })
+    )
+    const dialog = await screen.findByRole("alertdialog")
+    expect(
+      within(dialog).getByText(/no tiene registros históricos/)
+    ).toBeInTheDocument()
+
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Eliminar definitivamente" })
+    )
+    expect(deleteMutate).toHaveBeenCalledWith("s-2", expect.anything())
+  })
+
+  it("keeps the dialog open with the API's reason when the delete is refused", async () => {
+    const reason =
+      "La materia tiene registros históricos; desactívala en lugar de eliminarla."
+    deleteMutate.mockImplementation((_id, options) =>
+      options.onError(conflict(reason))
+    )
+    render(<SubjectsPage />)
+    await pick("Inactivas")
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Eliminar definitivamente Música" })
+    )
+    const dialog = await screen.findByRole("alertdialog")
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Eliminar definitivamente" })
+    )
+
+    expect(await within(dialog).findByText(reason)).toBeInTheDocument()
   })
 })

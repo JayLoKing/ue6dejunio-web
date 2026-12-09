@@ -1,7 +1,11 @@
 import { AxiosError, type AxiosResponse } from "axios"
 import { describe, expect, it, vi } from "vitest"
 
-import { apiFieldErrors, applyServerFieldErrors } from "./serverFieldErrors"
+import {
+  apiErrorMessage,
+  apiFieldErrors,
+  applyServerFieldErrors,
+} from "./serverFieldErrors"
 
 const rejected = (status: number, data: unknown): AxiosError =>
   new AxiosError(
@@ -91,5 +95,19 @@ describe("applyServerFieldErrors", () => {
       { type: "server", message: "Fecha inválida." },
       { shouldFocus: true }
     )
+  })
+})
+
+describe("apiErrorMessage", () => {
+  it("reads the message the API wrote", () => {
+    expect(
+      apiErrorMessage(rejected(409, { message: "  Tiene historial.  " }))
+    ).toBe("Tiene historial.")
+  })
+
+  it("answers null without a usable message", () => {
+    expect(apiErrorMessage(rejected(409, { message: "  " }))).toBeNull()
+    expect(apiErrorMessage(rejected(502, "Bad Gateway"))).toBeNull()
+    expect(apiErrorMessage(new Error("x"))).toBeNull()
   })
 })

@@ -21,6 +21,8 @@ export const KnowledgeAreaUrl = {
 export const SubjectUrl = {
   Base: "/subjects",
   ById: (id: string) => `/subjects/${id}`,
+  Deactivate: (id: string) => `/subjects/${id}/deactivate`,
+  Activate: (id: string) => `/subjects/${id}/activate`,
 } as const
 
 export const TrimesterPeriodUrl = {

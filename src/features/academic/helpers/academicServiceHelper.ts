@@ -246,6 +246,25 @@ export class SubjectServiceHelper {
       controller,
     }
   }
+  deactivateAsync(id: string): UseApiCall<void> {
+    const controller = loadAbort()
+    return {
+      call: httpClient.patch<void>(SubjectUrl.Deactivate(id), undefined, {
+        signal: controller.signal,
+      }),
+      controller,
+    }
+  }
+  activateAsync(id: string): UseApiCall<void> {
+    const controller = loadAbort()
+    return {
+      call: httpClient.patch<void>(SubjectUrl.Activate(id), undefined, {
+        signal: controller.signal,
+      }),
+      controller,
+    }
+  }
+  /** Borrado definitivo: la API lo rechaza con 409 si la materia tiene historial. */
   removeAsync(id: string): UseApiCall<void> {
     const controller = loadAbort()
     return {

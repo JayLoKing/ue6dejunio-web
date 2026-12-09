@@ -147,6 +147,12 @@ export class SubjectAdminService {
     const { call } = subjectHelper.updateAsync(id, payload)
     return (await call).data
   }
+  static async deactivate(id: string): Promise<void> {
+    await subjectHelper.deactivateAsync(id).call
+  }
+  static async activate(id: string): Promise<void> {
+    await subjectHelper.activateAsync(id).call
+  }
   static async remove(id: string): Promise<void> {
     await subjectHelper.removeAsync(id).call
   }

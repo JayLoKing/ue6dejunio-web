@@ -189,10 +189,24 @@ export const useUpdateSubject = mutationFactory(
   "Materia actualizada.",
   [["catalog", "subjects"]]
 )
+/** Desactivar conserva el historial: la materia deja de ofrecerse y se puede reactivar. */
+export const useDeactivateSubject = mutationFactory(
+  "subjects",
+  (id: string) => SubjectAdminService.deactivate(id),
+  "Materia desactivada.",
+  [["catalog", "subjects"]]
+)
+export const useActivateSubject = mutationFactory(
+  "subjects",
+  (id: string) => SubjectAdminService.activate(id),
+  "Materia reactivada.",
+  [["catalog", "subjects"]]
+)
+/** Borra la materia para siempre; la API sólo lo permite si no tiene ningún registro histórico. */
 export const useDeleteSubject = mutationFactory(
   "subjects",
   (id: string) => SubjectAdminService.remove(id),
-  "Materia eliminada.",
+  "Materia eliminada definitivamente.",
   [["catalog", "subjects"]]
 )
 

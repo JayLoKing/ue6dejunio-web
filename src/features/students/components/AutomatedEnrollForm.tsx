@@ -27,6 +27,7 @@ import type {
   RejectedNominaRow,
   StudentPayload,
 } from "../types"
+import { importableBirthDate } from "../utils/birthDate"
 import { nominaBlockFor } from "../utils/nominaXlsx"
 import {
   rosterHeaderMismatch,
@@ -99,7 +100,10 @@ const enrollableRows = (
   }
 }
 
-/** La fila como la recibe la API: un dato que no trae se omite, y la API lo toma como vacío. */
+/**
+ * La fila como la recibe la API: un dato que no trae se omite, y la API lo toma como vacío. Una
+ * fecha que no existe o no es pasada también se omite: la API rechazaría el lote entero por ella.
+ */
 const toPayload = ({
   rudeCode,
   identityCard,
@@ -112,9 +116,19 @@ const toPayload = ({
   lastNames,
   ...(rudeCode ? { rudeCode } : {}),
   ...(identityCard ? { identityCard } : {}),
-  ...(birthDate ? { birthDate } : {}),
+  ...(importableBirthDate(birthDate) ? { birthDate } : {}),
   ...(gender ? { gender } : {}),
 })
+
+/** Las filas que entran sin fecha porque la del archivo no sirve: no es un día real o no es pasada. */
+const rowsWithoutUsableDate = (
+  rows: readonly ParsedStudentRow[]
+): ParsedStudentRow[] =>
+  rows.filter(
+    (r) =>
+      r.invalidBirthDate !== undefined ||
+      (r.birthDate !== undefined && !importableBirthDate(r.birthDate))
+  )
 
 export function AutomatedEnrollForm({
   courseId,
@@ -173,6 +187,7 @@ export function AutomatedEnrollForm({
     }
   }
 
+  const undated = rowsWithoutUsableDate(rows)
   const maleCount = rows.filter((r) => r.gender === "M").length
   const femaleCount = rows.filter((r) => r.gender === "F").length
 
@@ -257,6 +272,24 @@ export function AutomatedEnrollForm({
             </ul>
           ) : null}
 
+          {undated.length > 0 ? (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              <p>
+                Estas fechas de nacimiento no son válidas. Los estudiantes se
+                inscribirán sin fecha; puedes completarla después editando al
+                estudiante.
+              </p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {undated.map((r) => (
+                  <li key={r.rowIndex}>
+                    Fila {r.rowIndex} ({r.fullName}):{" "}
+                    {r.invalidBirthDate ?? r.birthDate}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           <div className="min-w-0 overflow-hidden rounded-md border">
             <ScrollArea className="h-72 w-full">
               <Table>
@@ -283,7 +316,9 @@ export function AutomatedEnrollForm({
                       </TableCell>
                       <TableCell>{r.lastNames}</TableCell>
                       <TableCell>{r.names}</TableCell>
-                      <TableCell>{r.birthDate ?? EMPTY_CELL}</TableCell>
+                      <TableCell>
+                        {importableBirthDate(r.birthDate) ?? EMPTY_CELL}
+                      </TableCell>
                       <TableCell>
                         {r.gender ? (
                           <Badge

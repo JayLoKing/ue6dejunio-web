@@ -116,6 +116,50 @@ describe("AutomatedEnrollForm", () => {
   })
 })
 
+describe("AutomatedEnrollForm with a birth date the API would refuse", () => {
+  /**
+   * One future or impossible date used to fail the whole batch: the API refuses the request, not
+   * the row. The student goes without the date and the form says which rows lost it.
+   */
+  it("sends that student without the date and says so", async () => {
+    parseStudentsPdf.mockResolvedValueOnce({
+      header: { grade: "Segundo", parallel: "A", year: 2026 },
+      rows: [
+        student,
+        {
+          ...student,
+          rowIndex: 2,
+          rudeCode: "1234567890124",
+          names: "LUIS",
+          fullName: "PEREZ ROJAS LUIS",
+          birthDate: "2999-01-01",
+        },
+        {
+          ...student,
+          rowIndex: 3,
+          rudeCode: "1234567890125",
+          names: "EVA",
+          fullName: "PEREZ ROJAS EVA",
+          birthDate: undefined,
+          invalidBirthDate: "31 de febrero de 2015",
+        },
+      ],
+    })
+
+    await upload()
+    await userEvent.click(
+      await screen.findByRole("button", { name: /inscribir 3 estudiantes/i })
+    )
+
+    const sent = mutateAsync.mock.calls[0][0].students
+    expect(sent[0].birthDate).toBe("2018-03-05")
+    expect(sent[1]).not.toHaveProperty("birthDate")
+    expect(sent[2]).not.toHaveProperty("birthDate")
+    expect(screen.getByText(/Fila 2 \(PEREZ ROJAS LUIS\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Fila 3 \(PEREZ ROJAS EVA\)/)).toBeInTheDocument()
+  })
+})
+
 describe("AutomatedEnrollForm with the SIE list of the whole school", () => {
   const schoolRoster = (year = 2026) => ({
     year,

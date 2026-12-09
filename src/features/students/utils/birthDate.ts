@@ -1,4 +1,10 @@
-import { addDaysIso, fullYearsAt, minusYearsIso, todayIso } from "@/lib/dates"
+import {
+  addDaysIso,
+  fullYearsAt,
+  isCalendarIso,
+  minusYearsIso,
+  todayIso,
+} from "@/lib/dates"
 
 /** Edad de un estudiante de la unidad, en años cumplidos a hoy: espejo de la regla de la API. */
 export const MIN_STUDENT_AGE = 4
@@ -23,6 +29,20 @@ export function birthDateError(
     return `La edad debe estar entre ${MIN_STUDENT_AGE} y ${MAX_STUDENT_AGE} años`
   }
   return null
+}
+
+/**
+ * La fecha de una nómina importada tal como puede viajar a la API, o `undefined` si no puede. La
+ * API rechaza el lote entero por una fecha que no existe o que no es pasada, así que una fecha así
+ * se deja afuera y el estudiante entra sin ella. La regla de edad no se aplica: es de quien escribe
+ * la fecha a mano, no de una nómina que ya viene del SIE.
+ */
+export function importableBirthDate(
+  iso: string | undefined,
+  today: string = todayIso()
+): string | undefined {
+  if (!iso || !isCalendarIso(iso) || iso >= today) return undefined
+  return iso
 }
 
 /** El rango que le queda al selector de fecha: del nacido hace 25 años y un día menos hasta hace 4. */

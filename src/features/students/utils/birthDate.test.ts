@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { birthDateBounds, birthDateError } from "./birthDate"
+import {
+  birthDateBounds,
+  birthDateError,
+  importableBirthDate,
+} from "./birthDate"
 
 const today = "2026-12-08"
 
@@ -35,5 +39,26 @@ describe("birthDateBounds", () => {
       min: "2000-12-09",
       max: "2022-12-08",
     })
+  })
+})
+
+describe("importableBirthDate", () => {
+  it("keeps a past real date", () => {
+    expect(importableBirthDate("2018-03-05", today)).toBe("2018-03-05")
+  })
+
+  it("drops today, a future day and a day that does not exist", () => {
+    expect(importableBirthDate(today, today)).toBeUndefined()
+    expect(importableBirthDate("2027-01-01", today)).toBeUndefined()
+    expect(importableBirthDate("2015-02-31", today)).toBeUndefined()
+    expect(importableBirthDate("05/03/2014", today)).toBeUndefined()
+  })
+
+  it("keeps an old date: the age rule is not the import's to apply", () => {
+    expect(importableBirthDate("1990-04-02", today)).toBe("1990-04-02")
+  })
+
+  it("answers nothing for no date", () => {
+    expect(importableBirthDate(undefined, today)).toBeUndefined()
   })
 })

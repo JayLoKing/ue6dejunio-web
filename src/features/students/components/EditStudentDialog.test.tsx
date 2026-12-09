@@ -136,6 +136,49 @@ describe("EditStudentDialog", () => {
     })
   })
 
+  /**
+   * The age rule is for a date being typed now. A record already stored with an older date (a
+   * student kept on past 25, a roster date never checked) must still save its other fields: the
+   * API checks the rule only when the birth date changes, and so does the form.
+   */
+  it("saves an unchanged stored birth date even outside the age rule", async () => {
+    mutateAsync.mockResolvedValueOnce({})
+    useStudentDetail.mockReturnValue({
+      data: { ...incomplete, birthDate: "1990-04-02" },
+      isLoading: false,
+      isError: false,
+    })
+    open()
+
+    await userEvent.type(screen.getByLabelText("Código RUDE"), "8090123456")
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({ birthDate: "1990-04-02" }),
+      })
+    )
+  })
+
+  it("checks the age rule again once the stored date is changed", async () => {
+    useStudentDetail.mockReturnValue({
+      data: { ...incomplete, birthDate: "1990-04-02" },
+      isLoading: false,
+      isError: false,
+    })
+    open()
+
+    const birth = screen.getByLabelText("Fecha de nacimiento")
+    await userEvent.clear(birth)
+    await userEvent.type(birth, "1991-04-02")
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+
+    expect(
+      await screen.findByText("La edad debe estar entre 4 y 25 años")
+    ).toBeInTheDocument()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it("shows why the API refused a RUDE or CI already taken, and stays open", async () => {
     mutateAsync.mockRejectedValueOnce(
       conflict("El RUDE 8090123456 ya pertenece a otro estudiante.")

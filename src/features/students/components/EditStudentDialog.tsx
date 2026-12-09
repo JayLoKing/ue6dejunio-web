@@ -32,7 +32,7 @@ import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 import { useStudentDetail, useUpdateStudent } from "../hooks/useStudent"
 import type { UpdateStudentRequest } from "../models/requests/update-student-request"
 import {
-  updateStudentSchema,
+  updateStudentSchemaFor,
   type StudentEditValues,
 } from "../models/schemas/student-schemas"
 import type { StudentDetail } from "../types"
@@ -139,7 +139,7 @@ function EditStudentForm({ student, onClose }: EditStudentFormProps) {
     formState: { errors },
   } = useForm<StudentEditValues>({
     mode: "onTouched",
-    resolver: zodResolver(updateStudentSchema),
+    resolver: zodResolver(updateStudentSchemaFor(student.birthDate ?? "")),
     defaultValues: toValues(student),
   })
 

@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react"
+import { AxiosError, type AxiosResponse } from "axios"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -151,5 +152,39 @@ describe("EditUserDialog — CI", () => {
     expect(mutateAsync).toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByLabelText("CI")).toHaveValue("7654321")
+  })
+})
+
+describe("EditUserDialog — campos que rechaza la API", () => {
+  beforeEach(() => mutateAsync.mockClear())
+
+  /**
+   * El cartel decía "Hay datos inválidos" y ningún campo quedaba marcado. Lo que la API devuelve
+   * en `details` tiene que aparecer debajo del campo que lo causó.
+   */
+  it("marca el campo que la API nombra en details", async () => {
+    mutateAsync.mockRejectedValueOnce(
+      new AxiosError("400", AxiosError.ERR_BAD_REQUEST, undefined, null, {
+        status: 400,
+        statusText: "",
+        headers: {},
+        config: {},
+        data: {
+          message: "Hay datos inválidos en el formulario.",
+          details: [{ field: "phone", message: "Número de Bolivia inválido." }],
+        },
+      } as AxiosResponse)
+    )
+    render(<EditUserDialog user={user} onClose={() => {}} />)
+
+    await save()
+
+    expect(
+      await screen.findByText("Número de Bolivia inválido.")
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("Teléfono")).toHaveAttribute(
+      "aria-invalid",
+      "true"
+    )
   })
 })

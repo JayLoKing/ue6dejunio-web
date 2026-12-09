@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 
 import {
   createUserSchema,
@@ -44,6 +45,7 @@ export function CreateUserDialog() {
     control,
     reset,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<CreateUserFormValues>({
     mode: "onTouched",
@@ -81,8 +83,16 @@ export function CreateUserDialog() {
       })
       reset()
       setOpen(false)
-    } catch {
-      /* toast via interceptor */
+    } catch (e) {
+      // El interceptor ya mostró el aviso; lo que la API rechazó por campo queda bajo ese campo.
+      applyServerFieldErrors(e, setError, [
+        "ci",
+        "names",
+        "lastNames",
+        "phone",
+        "email",
+        "roleId",
+      ])
     }
   })
 

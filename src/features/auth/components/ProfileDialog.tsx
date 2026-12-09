@@ -24,6 +24,7 @@ import {
 import { PasswordInput } from "@/components/shared/PasswordInput"
 import { Input } from "@/components/ui/input"
 import { stripWhitespace } from "@/lib/validation/rules"
+import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 import { roleLabel } from "@/lib/labels"
 
 import { useChangeEmail } from "../hooks/useChangeEmail"
@@ -60,6 +61,7 @@ function ProfileForm({
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<ProfileFormValues>({
     mode: "onTouched",
@@ -80,8 +82,9 @@ function ProfileForm({
         phone: values.phone ?? "",
       })
       onDone()
-    } catch {
-      /* toast via interceptor */
+    } catch (e) {
+      // El interceptor ya mostró el aviso; lo que la API rechazó por campo queda bajo ese campo.
+      applyServerFieldErrors(e, setError, ["names", "lastNames", "phone"])
     }
   })
 

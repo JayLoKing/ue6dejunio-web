@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 
 import { useStudentDetail, useUpdateStudent } from "../hooks/useStudent"
 import type { UpdateStudentRequest } from "../models/requests/update-student-request"
@@ -134,6 +135,7 @@ function EditStudentForm({ student, onClose }: EditStudentFormProps) {
     register,
     handleSubmit,
     control,
+    setError,
     formState: { errors },
   } = useForm<StudentEditValues>({
     mode: "onTouched",
@@ -149,6 +151,14 @@ function EditStudentForm({ student, onClose }: EditStudentFormProps) {
     } catch (e) {
       // El interceptor ya mostró el aviso; un 409 además queda escrito junto al dato a corregir.
       setConflict(conflictMessage(e))
+      applyServerFieldErrors(e, setError, [
+        "rudeCode",
+        "identityCard",
+        "names",
+        "lastNames",
+        "birthDate",
+        "gender",
+      ])
     }
   })
 

@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { applyServerFieldErrors } from "@/lib/serverFieldErrors"
 
 import {
   updateUserSchema,
@@ -51,6 +52,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors },
   } = useForm<UpdateUserFormValues>({
     mode: "onTouched",
@@ -101,8 +103,16 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
         },
       })
       onClose()
-    } catch {
-      /* toast via interceptor */
+    } catch (e) {
+      // El interceptor ya mostró el aviso; lo que la API rechazó por campo queda bajo ese campo.
+      applyServerFieldErrors(e, setError, [
+        "ci",
+        "names",
+        "lastNames",
+        "phone",
+        "roleId",
+        "email",
+      ])
     }
   })
 

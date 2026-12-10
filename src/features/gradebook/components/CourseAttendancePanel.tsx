@@ -2,6 +2,7 @@ import { useMemo } from "react"
 import { Loader2Icon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { dayMonthOf } from "@/lib/dates"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 
 import {
@@ -58,13 +59,6 @@ const STATUS_META: Record<
 
 const pct = (p: number | null): string =>
   p === null ? "—" : `${Number(p).toFixed(1)}%`
-
-const fmtDay = (iso: string): string => {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleDateString("es-BO", { day: "2-digit", month: "2-digit" })
-}
 
 function Kpi({ label, counts }: { label: string; counts: AttendanceCounts }) {
   return (
@@ -178,7 +172,7 @@ export function CourseAttendancePanel({
                     key={d}
                     className="min-w-12 border-r border-b bg-muted/50 px-1 py-2 text-center text-xs font-normal"
                   >
-                    {fmtDay(d)}
+                    {dayMonthOf(d)}
                   </th>
                 ))}
               </tr>

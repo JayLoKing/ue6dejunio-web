@@ -65,6 +65,11 @@ function DimensionBlock({
   const [name, setName] = useState("")
   const [editing, setEditing] = useState<Criterion | null>(null)
   const [deleting, setDeleting] = useState<Criterion | null>(null)
+  // El ítem que espera confirmación: quitarlo borra también sus notas.
+  const [removingItem, setRemovingItem] = useState<{
+    id: string
+    title: string
+  } | null>(null)
   const [activityDraft, setActivityDraft] = useState<Record<string, string>>({})
 
   // Alta opcional de la actividad junto al criterio, en un solo POST.
@@ -221,7 +226,9 @@ function DimensionBlock({
                             type="button"
                             className="text-destructive"
                             aria-label={`Quitar criterio ${e.title}`}
-                            onClick={() => removeEvent.mutate(e.id)}
+                            onClick={() =>
+                              setRemovingItem({ id: e.id, title: e.title })
+                            }
                           >
                             ×
                           </button>
@@ -392,6 +399,26 @@ function DimensionBlock({
           remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })
         }}
         onOpenChange={(o) => !o && setDeleting(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(removingItem)}
+        title="Quitar ítem"
+        description={
+          removingItem
+            ? `"${removingItem.title}" y sus notas serán eliminados.`
+            : undefined
+        }
+        confirmLabel="Quitar"
+        destructive
+        loading={removeEvent.isPending}
+        onConfirm={() => {
+          if (!removingItem) return
+          removeEvent.mutate(removingItem.id, {
+            onSuccess: () => setRemovingItem(null),
+          })
+        }}
+        onOpenChange={(o) => !o && setRemovingItem(null)}
       />
     </div>
   )

@@ -31,6 +31,16 @@ export const isCalendarIso = (iso: string): boolean => {
   return isoOfDate(new Date(y, m - 1, d)) === iso
 }
 
+/**
+ * "2026-03-01" → "01/03", read from the text. Through `new Date(iso)` it would be UTC midnight,
+ * the previous day in Bolivia. Anything that is not a `yyyy-MM-dd` day comes back as it was.
+ */
+export const dayMonthOf = (iso: string): string => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso
+  const [, month, day] = iso.split("-")
+  return `${day}/${month}`
+}
+
 /** Today in local time. */
 export const todayIso = (): string => isoOfDate(new Date())
 

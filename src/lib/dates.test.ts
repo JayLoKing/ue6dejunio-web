@@ -6,6 +6,7 @@ import {
   minusYearsIso,
   todayIso,
   isCalendarIso,
+  dayMonthOf,
 } from "./dates"
 
 describe("todayIso", () => {
@@ -54,5 +55,17 @@ describe("isCalendarIso", () => {
     expect(isCalendarIso("2015-13-01")).toBe(false)
     expect(isCalendarIso("2015-03-00")).toBe(false)
     expect(isCalendarIso("05/03/2014")).toBe(false)
+  })
+})
+
+describe("dayMonthOf", () => {
+  // new Date("2026-03-01") is UTC midnight, still 28 February in Bolivia: the header showed the day before.
+  it("reads the day and month from the text, never through UTC", () => {
+    expect(dayMonthOf("2026-03-01")).toBe("01/03")
+    expect(dayMonthOf("2026-12-31")).toBe("31/12")
+  })
+
+  it("leaves anything that is not a calendar day as it came", () => {
+    expect(dayMonthOf("sin fecha")).toBe("sin fecha")
   })
 })

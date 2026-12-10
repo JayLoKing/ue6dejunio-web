@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
 const useScoreSheet = vi.hoisted(() => vi.fn())
+const deleteEvent = vi.hoisted(() => vi.fn())
 const noopMutation = vi.hoisted(() => () => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
@@ -14,7 +16,7 @@ vi.mock("../hooks/useAssessment", () => ({
   useUpdateCriterion: noopMutation,
   useDeleteCriterion: noopMutation,
   useCreateEvent: noopMutation,
-  useDeleteEvent: noopMutation,
+  useDeleteEvent: () => ({ mutate: deleteEvent, isPending: false }),
 }))
 
 /**
@@ -194,5 +196,31 @@ describe("CriteriaManager", () => {
     render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={3} />)
 
     expect(useScoreSheet).toHaveBeenCalledWith(CLASS_GROUP, 3)
+  })
+
+  /** One click on the × used to delete the item with its scores, with no way back. */
+  it("pide confirmación antes de quitar un ítem de la actividad", async () => {
+    useScoreSheet.mockReturnValue(
+      sheet([criterion("c-2", "Lectura", "Control de lectura")], {
+        "c-2": [
+          event("e-1", "c-2", "Cuento 1"),
+          event("e-2", "c-2", "Cuento 2"),
+        ],
+      })
+    )
+    render(<CriteriaManager classGroupId={CLASS_GROUP} trimester={1} />)
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Quitar criterio Cuento 1" })
+    )
+    expect(deleteEvent).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText(/Cuento 1/)).toBeInTheDocument()
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Quitar" })
+    )
+
+    expect(deleteEvent).toHaveBeenCalledWith("e-1", expect.anything())
   })
 })

@@ -36,20 +36,21 @@ export function useStudentDirectory(
 /**
  * La baja, desde donde se la decide.
  *
- * Invalida el directorio entero y no la fila: una baja cambia el estado del estudiante y cierra sus
- * inscripciones, así que también cambia de qué listados desaparece.
+ * Invalida todo `["students"]` y no la fila: una baja cambia el estado del estudiante y cierra sus
+ * inscripciones, así que cambia el directorio, la ficha, el movimiento matricular y el reporte de
+ * quienes no volvieron. Además los cursos y padrones (`invalidateCourses`), que cuentan y listan al
+ * estudiante, y el padrón del docente.
  */
 export function useWithdrawStudent() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (v: { id: string; payload: WithdrawStudentRequest }) =>
       StudentService.withdraw(v.id, v.payload),
-    onSuccess: (_data, v) => {
+    onSuccess: () => {
       toast.success("Estudiante dado de baja.")
-      void qc.invalidateQueries({ queryKey: DIRECTORY_KEY })
-      void qc.invalidateQueries({ queryKey: ["students", v.id] })
-      // El padrón del docente y el curso muestran al mismo estudiante desde otra consulta.
-      void qc.invalidateQueries({ queryKey: ["courses"] })
+      void qc.invalidateQueries({ queryKey: ["students"] })
+      void qc.invalidateQueries({ queryKey: ["teachers"] })
+      invalidateCourses(qc)
     },
   })
 }

@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { invalidateCourses } from "@/features/courses/hooks/useCourses"
+
 import { StudentService } from "../services/studentService"
 import type {
   EnrollBatchRequest,
@@ -18,12 +20,16 @@ import type { EnrollResponse } from "../models/response/enroll-response"
  *
  * Por prefijo y no por clave exacta: ambas se cachean por curso o docente y por página, y el
  * estudiante nuevo cae en la que le toque.
+ *
+ * Además el resumen del curso (`course-overview`), que cuenta a los inscritos, y todo
+ * `["students"]`: el directorio y el movimiento matricular lo listan también.
  */
 function useInvalidateRosters() {
   const qc = useQueryClient()
   return () => {
-    void qc.invalidateQueries({ queryKey: ["course-students"] })
+    invalidateCourses(qc)
     void qc.invalidateQueries({ queryKey: ["teachers"] })
+    void qc.invalidateQueries({ queryKey: ["students"] })
   }
 }
 

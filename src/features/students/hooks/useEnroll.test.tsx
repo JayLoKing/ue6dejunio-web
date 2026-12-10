@@ -86,3 +86,29 @@ describe("useEnrollSingle", () => {
     )
   })
 })
+
+describe("useEnrollSingle cache", () => {
+  /** The course overview counts the enrolled, and the directory lists them: both go stale. */
+  it("refreshes the course overview, the rosters and the student lists", async () => {
+    enrollSingle.mockResolvedValueOnce(result())
+    const qc = new QueryClient()
+    const invalidate = vi.spyOn(qc, "invalidateQueries")
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    )
+    const { result: hook } = renderHook(() => useEnrollSingle(), { wrapper })
+
+    hook.current.mutate({ id_course: "c-1", student: {} as never })
+    await waitFor(() => expect(hook.current.isSuccess).toBe(true))
+
+    const keys = invalidate.mock.calls.map((c) => c[0]?.queryKey)
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        ["course-overview"],
+        ["course-students"],
+        ["teachers"],
+        ["students"],
+      ])
+    )
+  })
+})

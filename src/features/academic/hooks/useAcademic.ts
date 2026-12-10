@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { catalogKeys } from "@/features/catalog/hooks/useCatalog"
 import type { PageQuery } from "@/lib/types/pagination"
 
 import {
@@ -86,58 +87,71 @@ function mutationFactory<V>(
   }
 }
 
+// Niveles, grados y paralelos: el catálogo los sirve a los selectores (p. ej. la asignación de
+// materias al curso) y los guarda cinco minutos, así que cada cambio aquí lo invalida también. Un
+// cambio de nivel cambia el nombre con que se listan sus grados.
+
 // Levels
 export const useCreateLevel = mutationFactory(
   "levels",
   (p: { name: string }) => LevelService.create(p),
-  "Nivel creado."
+  "Nivel creado.",
+  [catalogKeys.grades]
 )
 export const useUpdateLevel = mutationFactory(
   "levels",
   (v: { id: number; name: string }) =>
     LevelService.update(v.id, { name: v.name }),
-  "Nivel actualizado."
+  "Nivel actualizado.",
+  [catalogKeys.grades]
 )
 export const useDeleteLevel = mutationFactory(
   "levels",
   (id: number) => LevelService.remove(id),
-  "Nivel eliminado."
+  "Nivel eliminado.",
+  [catalogKeys.grades]
 )
 
 // Parallels
 export const useCreateParallel = mutationFactory(
   "parallels",
   (p: { name: string }) => ParallelService.create(p),
-  "Paralelo creado."
+  "Paralelo creado.",
+  [catalogKeys.parallels]
 )
 export const useUpdateParallel = mutationFactory(
   "parallels",
   (v: { id: number; name: string }) =>
     ParallelService.update(v.id, { name: v.name }),
-  "Paralelo actualizado."
+  "Paralelo actualizado.",
+  [catalogKeys.parallels]
 )
 export const useDeleteParallel = mutationFactory(
   "parallels",
   (id: number) => ParallelService.remove(id),
-  "Paralelo eliminado."
+  "Paralelo eliminado.",
+  [catalogKeys.parallels]
 )
 
 // Grades
 export const useCreateGrade = mutationFactory(
   "grades",
   (p: { name: string; id_level: number }) => GradeAdminService.create(p),
-  "Grado creado."
+  "Grado creado.",
+  [catalogKeys.grades]
 )
 export const useUpdateGrade = mutationFactory(
   "grades",
   (v: { id: number; name: string; id_level: number }) =>
     GradeAdminService.update(v.id, { name: v.name, id_level: v.id_level }),
-  "Grado actualizado."
+  "Grado actualizado.",
+  [catalogKeys.grades]
 )
 export const useDeleteGrade = mutationFactory(
   "grades",
   (id: number) => GradeAdminService.remove(id),
-  "Grado eliminado."
+  "Grado eliminado.",
+  [catalogKeys.grades]
 )
 
 // Knowledge areas

@@ -189,9 +189,15 @@ export function PdcWizard({ planId, onClose }: PdcWizardProps) {
                 editAdaptation.isPending ||
                 removeAdaptation.isPending
               }
-              onAdd={(payload) => addAdaptation.mutate(payload)}
-              onUpdate={(change) => editAdaptation.mutate(change)}
-              onRemove={(id) => removeAdaptation.mutate(id)}
+              onAdd={(payload, done) =>
+                addAdaptation.mutate(payload, { onSuccess: done })
+              }
+              onUpdate={(change, done) =>
+                editAdaptation.mutate(change, { onSuccess: done })
+              }
+              onRemove={(id, done) =>
+                removeAdaptation.mutate(id, { onSuccess: done })
+              }
               onBack={goBack}
               onNext={goNext}
             />

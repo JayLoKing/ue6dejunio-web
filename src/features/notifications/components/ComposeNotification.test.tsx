@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -35,11 +35,34 @@ describe("ComposeNotification", () => {
     )
     await userEvent.click(screen.getByRole("button", { name: /enviar/i }))
 
-    expect(p.onSend).toHaveBeenCalledWith({
-      receiver_id: "u-1",
-      type: "SUMMONS",
-      message: "Aproxímese a dirección.",
-    })
+    expect(p.onSend).toHaveBeenCalledWith(
+      {
+        receiver_id: "u-1",
+        type: "SUMMONS",
+        message: "Aproxímese a dirección.",
+      },
+      expect.any(Function)
+    )
+  })
+
+  /**
+   * The form used to empty itself as soon as Enviar was pressed. A send the server refused lost the
+   * whole message; it now waits for the confirmation.
+   */
+  it("keeps the message until the send is confirmed", async () => {
+    const p = props()
+    render(<ComposeNotification {...p} />)
+
+    await pick(/destinatario/i, "Ana Pérez")
+    await pick(/motivo/i, "Citación a dirección")
+    await userEvent.type(screen.getByLabelText(/mensaje/i), "Hola")
+    await userEvent.click(screen.getByRole("button", { name: /enviar/i }))
+
+    expect(screen.getByLabelText(/mensaje/i)).toHaveValue("Hola")
+
+    act(() => vi.mocked(p.onSend).mock.calls[0][1]())
+
+    expect(screen.getByLabelText(/mensaje/i)).toHaveValue("")
   })
 
   // The API refuses a catalog type carrying a subject of its own, so the box only appears for the
@@ -70,12 +93,15 @@ describe("ComposeNotification", () => {
     )
     await userEvent.click(screen.getByRole("button", { name: /enviar/i }))
 
-    expect(p.onSend).toHaveBeenCalledWith({
-      receiver_id: "u-1",
-      type: "CUSTOM",
-      subject: "Reunión de padres",
-      message: "El martes a las 9.",
-    })
+    expect(p.onSend).toHaveBeenCalledWith(
+      {
+        receiver_id: "u-1",
+        type: "CUSTOM",
+        subject: "Reunión de padres",
+        message: "El martes a las 9.",
+      },
+      expect.any(Function)
+    )
   })
 
   // Three ways to send something the API will refuse. Better to keep the button quiet than to

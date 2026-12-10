@@ -49,7 +49,11 @@ const REASONS: { type: NotificationType; label: string }[] = [
 export interface ComposeNotificationProps {
   recipients: Recipient[]
   sending: boolean
-  onSend: (payload: SendNotificationPayload) => void
+  /**
+   * `done` is to be called once the server confirms the send. Until then the form keeps what was
+   * typed, so a refused send does not cost the Director the message.
+   */
+  onSend: (payload: SendNotificationPayload, done: () => void) => void
 }
 
 /**
@@ -80,18 +84,22 @@ export function ComposeNotification({
 
   const send = () => {
     if (!ready) return
-    onSend({
-      receiver_id: receiverId,
-      type,
-      // Absent unless it is the one type that carries one, because the API refuses a catalog
-      // type arriving with a subject beside it.
-      ...(needsSubject ? { subject: typedSubject } : {}),
-      message: message.trim(),
-    })
-    setReceiverId("")
-    setType("SUMMONS")
-    setSubject("")
-    setMessage("")
+    onSend(
+      {
+        receiver_id: receiverId,
+        type,
+        // Absent unless it is the one type that carries one, because the API refuses a catalog
+        // type arriving with a subject beside it.
+        ...(needsSubject ? { subject: typedSubject } : {}),
+        message: message.trim(),
+      },
+      () => {
+        setReceiverId("")
+        setType("SUMMONS")
+        setSubject("")
+        setMessage("")
+      }
+    )
   }
 
   if (recipients.length === 0) {

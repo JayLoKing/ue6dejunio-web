@@ -2,6 +2,7 @@ import { useState } from "react"
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -109,9 +110,16 @@ export interface AdaptationsStepProps {
   students: CourseStudent[]
   adaptations: Adaptation[]
   saving: boolean
-  onAdd: (payload: CreateAdaptationPayload) => void
-  onUpdate: (change: { id: string; payload: UpdateAdaptationPayload }) => void
-  onRemove: (id: string) => void
+  /**
+   * Each write hands back `done`, to be called once the server confirms it. The draft stays on
+   * screen until then: a refused save must not cost the teacher what they typed.
+   */
+  onAdd: (payload: CreateAdaptationPayload, done: () => void) => void
+  onUpdate: (
+    change: { id: string; payload: UpdateAdaptationPayload },
+    done: () => void
+  ) => void
+  onRemove: (id: string, done: () => void) => void
   onBack: () => void
   onNext: () => void
 }
@@ -137,6 +145,8 @@ export function AdaptationsStep({
   // The row being corrected, if any. Adding and editing never share the screen: two sets of the
   // same four labels would leave the teacher guessing which one the buttons act on.
   const [editing, setEditing] = useState<string | null>(null)
+  // The row waiting for the teacher to confirm its removal. One click used to delete it outright.
+  const [removing, setRemoving] = useState<Adaptation | null>(null)
 
   const available = stillAvailable(students, adaptations)
   const change = (field: keyof Columns, next: string) =>
@@ -156,32 +166,38 @@ export function AdaptationsStep({
     // A row without a student belongs to nobody, and the server refuses it. Nothing is sent until
     // the teacher says who it is for.
     if (studentId === "") return
-    onAdd({
-      id_curriculum_plan: planId,
-      id_student: studentId,
-      // An empty box on a new row is a column never written, which is a null rather than a blank.
-      adaptedContents: trimmed(draft.adaptedContents),
-      conditionType: trimmed(draft.conditionType),
-      adaptedMethodology: trimmed(draft.adaptedMethodology),
-      adaptedCriteria: trimmed(draft.adaptedCriteria),
-    })
-    setStudentId("")
-    setDraft(EMPTY_COLUMNS)
+    onAdd(
+      {
+        id_curriculum_plan: planId,
+        id_student: studentId,
+        // An empty box on a new row is a column never written, which is a null rather than a blank.
+        adaptedContents: trimmed(draft.adaptedContents),
+        conditionType: trimmed(draft.conditionType),
+        adaptedMethodology: trimmed(draft.adaptedMethodology),
+        adaptedCriteria: trimmed(draft.adaptedCriteria),
+      },
+      () => {
+        setStudentId("")
+        setDraft(EMPTY_COLUMNS)
+      }
+    )
   }
 
   const save = (id: string) => {
-    onUpdate({
-      id,
-      // Emptied on purpose here, so the columns go as strings: the API reads a missing one as
-      // "leave it", and a teacher who cleared a box would watch the old text come back.
-      payload: {
-        adaptedContents: draft.adaptedContents.trim(),
-        conditionType: draft.conditionType.trim(),
-        adaptedMethodology: draft.adaptedMethodology.trim(),
-        adaptedCriteria: draft.adaptedCriteria.trim(),
+    onUpdate(
+      {
+        id,
+        // Emptied on purpose here, so the columns go as strings: the API reads a missing one as
+        // "leave it", and a teacher who cleared a box would watch the old text come back.
+        payload: {
+          adaptedContents: draft.adaptedContents.trim(),
+          conditionType: draft.conditionType.trim(),
+          adaptedMethodology: draft.adaptedMethodology.trim(),
+          adaptedCriteria: draft.adaptedCriteria.trim(),
+        },
       },
-    })
-    stopEditing()
+      stopEditing
+    )
   }
 
   return (
@@ -252,7 +268,7 @@ export function AdaptationsStep({
                       size="sm"
                       variant="ghost"
                       disabled={saving}
-                      onClick={() => onRemove(adaptation.id)}
+                      onClick={() => setRemoving(adaptation)}
                     >
                       <Trash2Icon className="size-4" />
                       Quitar
@@ -307,6 +323,24 @@ export function AdaptationsStep({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={removing !== null}
+        title="Quitar adaptación"
+        description={
+          removing
+            ? `Se quitará la adaptación de ${removing.studentName ?? "este estudiante"} del plan del mes.`
+            : undefined
+        }
+        confirmLabel="Quitar"
+        destructive
+        loading={saving}
+        onConfirm={() => {
+          if (!removing) return
+          onRemove(removing.id, () => setRemoving(null))
+        }}
+        onOpenChange={(open) => !open && setRemoving(null)}
+      />
 
       <div className="flex justify-between gap-3">
         <Button type="button" variant="outline" onClick={onBack}>

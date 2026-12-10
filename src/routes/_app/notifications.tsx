@@ -133,7 +133,7 @@ function DirectorCompose() {
     <ComposeNotification
       recipients={recipients}
       sending={send.isPending}
-      onSend={(payload) => send.mutate(payload)}
+      onSend={(payload, done) => send.mutate(payload, { onSuccess: done })}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -101,14 +101,38 @@ describe("AdaptationsStep", () => {
     await userEvent.type(screen.getByLabelText(/criterio/i), "Cuenta con apoyo")
     await userEvent.click(screen.getByRole("button", { name: /agregar/i }))
 
-    expect(p.onAdd).toHaveBeenCalledWith({
-      id_curriculum_plan: "p-1",
-      id_student: "st-2",
-      adaptedContents: "Números hasta el 20",
-      conditionType: "TEA",
-      adaptedMethodology: "Material concreto",
-      adaptedCriteria: "Cuenta con apoyo",
-    })
+    expect(p.onAdd).toHaveBeenCalledWith(
+      {
+        id_curriculum_plan: "p-1",
+        id_student: "st-2",
+        adaptedContents: "Números hasta el 20",
+        conditionType: "TEA",
+        adaptedMethodology: "Material concreto",
+        adaptedCriteria: "Cuenta con apoyo",
+      },
+      expect.any(Function)
+    )
+  })
+
+  /**
+   * The draft used to be cleared the moment the button was pressed. A save the server refused left
+   * the teacher with an empty form and four columns to type again.
+   */
+  it("keeps the draft until the server confirms the new row", async () => {
+    const p = props()
+    render(<AdaptationsStep {...p} />)
+
+    await userEvent.click(screen.getByRole("combobox", { name: /estudiante/i }))
+    await userEvent.click(screen.getByRole("option", { name: "Rosa Quispe" }))
+    await userEvent.type(screen.getByLabelText(/discapacidad/i), "TEA")
+    await userEvent.click(screen.getByRole("button", { name: /agregar/i }))
+
+    expect(screen.getByLabelText(/discapacidad/i)).toHaveValue("TEA")
+
+    const done = vi.mocked(p.onAdd).mock.calls[0][1]
+    act(() => done())
+
+    expect(screen.getByLabelText(/discapacidad/i)).toHaveValue("")
   })
 
   // A row without a student belongs to nobody. The server refuses it, so the form does not send it.
@@ -134,13 +158,33 @@ describe("AdaptationsStep", () => {
     expect(screen.getByText(/Números hasta el 20/)).toBeInTheDocument()
   })
 
-  it("removes the adaptation the teacher discards", async () => {
+  it("asks before removing the adaptation the teacher discards", async () => {
     const p = props({ adaptations: [adaptation()] })
     render(<AdaptationsStep {...p} />)
 
     await userEvent.click(screen.getByRole("button", { name: /quitar/i }))
+    expect(p.onRemove).not.toHaveBeenCalled()
 
-    expect(p.onRemove).toHaveBeenCalledWith("a-1")
+    const dialog = await screen.findByRole("alertdialog")
+    expect(within(dialog).getByText(/Juan Vargas/)).toBeInTheDocument()
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Quitar" })
+    )
+
+    expect(p.onRemove).toHaveBeenCalledWith("a-1", expect.any(Function))
+  })
+
+  it("keeps the adaptation when the removal is cancelled", async () => {
+    const p = props({ adaptations: [adaptation()] })
+    render(<AdaptationsStep {...p} />)
+
+    await userEvent.click(screen.getByRole("button", { name: /quitar/i }))
+    const dialog = await screen.findByRole("alertdialog")
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancelar" })
+    )
+
+    expect(p.onRemove).not.toHaveBeenCalled()
   })
 
   // A diagnosis gets corrected after the plan is written. Without an edit the only way to fix a
@@ -169,15 +213,20 @@ describe("AdaptationsStep", () => {
     await userEvent.type(screen.getByLabelText(/discapacidad/i), "TDH")
     await userEvent.click(screen.getByRole("button", { name: /guardar/i }))
 
-    expect(p.onUpdate).toHaveBeenCalledWith({
-      id: "a-1",
-      payload: {
-        conditionType: "TDH",
-        adaptedContents: "Números hasta el 20",
-        adaptedMethodology: "Material concreto",
-        adaptedCriteria: "Cuenta con apoyo",
+    expect(p.onUpdate).toHaveBeenCalledWith(
+      {
+        id: "a-1",
+        payload: {
+          conditionType: "TDH",
+          adaptedContents: "Números hasta el 20",
+          adaptedMethodology: "Material concreto",
+          adaptedCriteria: "Cuenta con apoyo",
+        },
       },
-    })
+      expect.any(Function)
+    )
+    // Still open until the server confirms: a refused save keeps the correction on screen.
+    expect(screen.getByLabelText(/discapacidad/i)).toHaveValue("TDH")
   })
 
   // An emptied box means the teacher wants the column gone. The API reads null as "leave it", so
@@ -193,7 +242,8 @@ describe("AdaptationsStep", () => {
     expect(p.onUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         payload: expect.objectContaining({ adaptedCriteria: "" }),
-      })
+      }),
+      expect.any(Function)
     )
   })
 

@@ -27,5 +27,10 @@ export const RiskUrl = {
     `/class-groups/${classGroupId}/risk/predict`,
   ByClassGroup: (classGroupId: string) => `/class-groups/${classGroupId}/risk`,
   ByCourse: (courseId: string) => `/courses/${courseId}/risk`,
+  /**
+   * One course in one trimester, shaped for planning: bands, the four dimensions and the flagged
+   * students. Read-only, and scoped like `ByCourse`.
+   */
+  CoursePlanning: (courseId: string) => `/courses/${courseId}/risk/planning`,
   Attend: (id: string) => `/risk-predictions/${id}/attend`,
 } as const

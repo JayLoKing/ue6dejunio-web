@@ -4,6 +4,7 @@ import type { UseApiCall } from "@/lib/useApicall"
 
 import { RiskUrl } from "./riskServicePath"
 import type {
+  CoursePlanningRisk,
   CourseRiskSummary,
   InstitutionRiskEntry,
   RiskPrediction,
@@ -51,6 +52,20 @@ export default class RiskServiceHelper {
         signal: controller.signal,
         params: { trimester },
       }),
+      controller,
+    }
+  }
+
+  coursePlanningAsync(
+    courseId: string,
+    trimester: number
+  ): UseApiCall<CoursePlanningRisk> {
+    const controller = loadAbort()
+    return {
+      call: httpClient.get<CoursePlanningRisk>(
+        RiskUrl.CoursePlanning(courseId),
+        { signal: controller.signal, params: { trimester } }
+      ),
       controller,
     }
   }

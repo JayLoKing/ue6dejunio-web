@@ -1,5 +1,6 @@
 import RiskServiceHelper from "../helpers/riskServiceHelper"
 import type {
+  CoursePlanningRisk,
   CourseRiskSummary,
   InstitutionRiskEntry,
   RiskPrediction,
@@ -37,6 +38,13 @@ export class RiskService {
     trimester: number
   ): Promise<StudentRisk[]> {
     return (await helper.byCourseAsync(courseId, trimester).call).data
+  }
+
+  static async coursePlanning(
+    courseId: string,
+    trimester: number
+  ): Promise<CoursePlanningRisk> {
+    return (await helper.coursePlanningAsync(courseId, trimester).call).data
   }
 
   static async institution(

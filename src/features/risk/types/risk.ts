@@ -125,3 +125,61 @@ export interface RunSummary {
   predicted: number
   changed: number
 }
+
+/** The four dimensions a mark is split into, spelled as the API spells them. */
+export type Dimension = "BEING" | "KNOWING" | "DOING" | "DECIDING"
+
+/**
+ * How one dimension sits across the course, as a percentage of its maximum.
+ *
+ * `averagePct` is null when no prediction carried a mark in that dimension: "no data" is not 0 %.
+ */
+export interface PlanningDimension {
+  dimension: Dimension | (string & {})
+  averagePct: number | null
+}
+
+/** One subject behind a flagged student, and the dimension that pulls it down the most. */
+export interface PlanningSubject {
+  classGroupId: string
+  subjectName: string
+  riskLevel: RiskLevel | (string & {})
+  weakestDimension: Dimension | (string & {}) | null
+  weakestPct: number | null
+}
+
+/** A student the model flagged, in the band of their worst subject. */
+export interface PlanningStudent {
+  studentId: string
+  studentName: string
+  riskLevel: RiskLevel | (string & {})
+  attendancePct: number | null
+  subjects: PlanningSubject[]
+}
+
+/**
+ * What a teacher reads while writing a PDC: how the course stands in one trimester.
+ *
+ * The bands count students, folded into their worst prediction, the same rule as
+ * `CourseRiskSummary`. The dimension figures are what the model was fed, not the consolidated
+ * marks, so they explain the alert rather than restate the report card.
+ *
+ * Predictions exist when `enrolled - unpredicted > 0`; that is what tells "nobody flagged" apart
+ * from "nothing predicted yet".
+ *
+ * @see CoursePlanningRiskResponse on the API side
+ */
+export interface CoursePlanningRisk {
+  courseId: string
+  trimester: number
+  enrolled: number
+  critical: number
+  atRisk: number
+  safe: number
+  outstanding: number
+  unpredicted: number
+  attendancePct: number | null
+  dimensions: PlanningDimension[]
+  weakestDimension: Dimension | (string & {}) | null
+  students: PlanningStudent[]
+}

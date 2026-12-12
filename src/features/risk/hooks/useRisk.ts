@@ -83,6 +83,22 @@ export function useCourseRisk(
 }
 
 /**
+ * One course in one trimester, shaped for the PDC wizard. Under the root key, so a run or an
+ * attend elsewhere refreshes what the teacher is planning from.
+ */
+export function useCoursePlanningRisk(
+  courseId: string | null | undefined,
+  trimester: number
+) {
+  return useQuery({
+    queryKey: [RISK_KEY, "planning", courseId ?? "", trimester],
+    queryFn: courseId
+      ? () => RiskService.coursePlanning(courseId, trimester)
+      : skipToken,
+  })
+}
+
+/**
  * The school-wide list. Director only.
  *
  * @param academicYearId the row id of the gestión, not the calendar year — it is what the endpoint

@@ -23,6 +23,7 @@ import {
   useWritePdcSubject,
 } from "../hooks/usePdc"
 import { PdcDocumentPanel } from "./PdcDocumentPanel"
+import { PdcRiskHintsPanel } from "./PdcRiskHintsPanel"
 import { PdcSubjectStep } from "./PdcSubjectStep"
 import type { Pdc, UpdatePdcPayload } from "../types"
 import { DEFAULT_HOLISTIC_OBJECTIVE } from "../utils/holisticObjective"
@@ -136,6 +137,12 @@ export function PdcWizard({ planId, onClose }: PdcWizardProps) {
           </li>
         ))}
       </ol>
+
+      {/* Read-only: what the risk model says about this course, to plan from. Never printed. */}
+      <PdcRiskHintsPanel
+        courseId={plan.courseId}
+        defaultTrimester={plan.trimester}
+      />
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-2">
         <section className="min-w-0">
